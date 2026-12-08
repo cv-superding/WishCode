@@ -1,0 +1,35 @@
+# 生成产物：不提交二进制或构建输出
+dist/
+build/
+out/
+bin/
+*.exe
+*.dll
+*.so
+*.dylib
+*.pdb
+*.pyc
+__pycache__/
+*.egg-info/
+.venv/
+venv/
+node_modules/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# 运行状态仅共享可信控制目录/Item；不得提交数据库或客户缓存
+*.sqlite*
+.wishcode-control/
+.wishcode-clients/
+# 本地运行日志
+*.log
+tmp/
+.tmp/
+.wishcode-local/
+
+# 编辑器
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

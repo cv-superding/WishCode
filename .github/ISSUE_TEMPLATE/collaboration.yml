@@ -1,0 +1,31 @@
+name: 协作申请与授权撤销
+description: 任何人可申请；只有原作者真实 API ID 的新评论可授权或撤销。
+title: '[协作] '
+labels: ['wish:new']
+body:
+  - type: markdown
+    attributes:
+      value: |
+        此表单是 request 提议，不是授权。原作者在本 Issue 发一条完整 JSON 评论，
+        将 action 改为 grant/revoke/enable/disable。不能复制他人签名来冒充授权。
+        owner_id 为项目原作者，collaborator_id 为单个申请者，issue 为原项目 Issue。
+        scopes 只允许 update、code-contribution；不包含基础设施或其他项目。
+  - type: textarea
+    id: request
+    attributes:
+      label: 请求 JSON
+      value: |
+        {
+          "schema_version": 1,
+          "type": "collaboration",
+          "owner_id": 105969686,
+          "project": "my-tool",
+          "issue": 2,
+          "action": "request",
+          "collaborator_id": 12345678,
+          "scopes": ["update", "code-contribution"],
+          "change": "申请帮助维护本项目；不修改其他项目",
+          "acceptance": ["仅限 my-tool 的更新与代码贡献"]
+        }
+    validations:
+      required: true

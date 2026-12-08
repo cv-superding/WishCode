@@ -1,0 +1,28 @@
+name: 更新已有项目
+description: 所有人可提议；仅原作者或已授权协作者可实施。
+title: '[更新] '
+labels: ['wish:new', 'type:update']
+body:
+  - type: markdown
+    attributes:
+      value: |
+        owner_id 是原作者 numeric ID，不是当前申请者。project/issue 指向原项目与原许愿。
+        改名不改变归属；代码继续放在登记目录。未授权者提议不会自动开发或合并。
+        后续只按固定 SHA 取回该项目，不下载其他客户代码；下载不代表允许运行。
+  - type: textarea
+    id: request
+    attributes:
+      label: 请求 JSON
+      description: 原始 JSON，不加代码围栏。请替换 owner_id、project、原 Issue 和验收标准。
+      value: |
+        {
+          "schema_version": 1,
+          "type": "update",
+          "owner_id": 105969686,
+          "project": "my-tool",
+          "issue": 2,
+          "change": "新增暂停与继续，不改变原有重置行为",
+          "acceptance": ["暂停后数字不变化", "继续后从原数值倒计时"]
+        }
+    validations:
+      required: true

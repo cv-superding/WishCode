@@ -1,0 +1,13 @@
+# 默认所有路径由所有者审查
+* @cv-superding
+
+# 基础设施与策略：必须所有者审查
+/.github/ @cv-superding
+/policy/ @cv-superding
+/registry/ @cv-superding
+/tools/ @cv-superding
+/SECURITY.md @cv-superding
+/LICENSE @cv-superding
+
+# 注意：CODEOWNERS 只是请求审查，不构成访问控制。
+# 真正的权限判定在 tools/validator 与 CI 中，不要依赖本文件做安全边界。

@@ -1,0 +1,96 @@
+name: CI
+
+# 此工作流只由默认分支定义。外部候选只读取 git 元数据，从不 checkout/执行。
+# pull_request_target 不能与 PR checkout、PR action、PR 依赖或脚本混用。
+on:
+  pull_request_target:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
+  push:
+    branches: [main, bootstrap/secure-wishcode-v1]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: trusted-ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  trusted-tests:
+    name: Trusted infrastructure tests
+    # bootstrap 是经本地逐文件审核的所有者同仓库分支；不能扩展到任意 PR 作者。
+    if: github.repository_id == '1488552932'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout trusted control code only
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          ref: ${{ github.event_name == 'pull_request_target' && github.event.pull_request.base.sha || github.sha }}
+          fetch-depth: 1
+          sparse-checkout: |
+            tools
+            tests
+            policy
+            registry
+            templates
+            .github/ISSUE_TEMPLATE
+          sparse-checkout-cone-mode: true
+      - name: Set up Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.12'
+      - name: Test trusted infrastructure, never customer projects
+        run: |
+          set -euo pipefail
+          test -f tools/validator/cli.py
+          test -f tests/test_control.py
+          python -m tools.validator.cli --self-check --repo-root .
+          python -m unittest discover -s tests -v
+
+  change-scope:
+    name: Trusted base scope validation
+    if: github.event_name == 'pull_request_target' && github.repository_id == '1488552932'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout trusted base control only
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.base.sha }}
+          fetch-depth: 0
+          sparse-checkout: |
+            tools
+            policy
+            registry
+          sparse-checkout-cone-mode: true
+      - name: Set up Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.12'
+      - name: Read candidate objects and validate using trusted base
+        env:
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          AUTHOR_ID: ${{ github.event.pull_request.user.id }}
+          AUTHOR_LOGIN: ${{ github.event.pull_request.user.login }}
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+          REPO_ID: ${{ github.repository_id }}
+          OWNER_ID: ${{ github.event.repository.owner.id }}
+        run: |
+          set -euo pipefail
+          test -f tools/ci/make_payload.py
+          git fetch --no-tags origin "$HEAD_SHA"
+          git cat-file -e "$HEAD_SHA^{commit}"
+          python tools/ci/make_payload.py --base-sha "$BASE_SHA" --head-sha "$HEAD_SHA" \
+            --branch "$BASE_REF" --author-id "$AUTHOR_ID" --author-login "$AUTHOR_LOGIN" \
+            --repo-id "$REPO_ID" --owner-id "$OWNER_ID" --out "$RUNNER_TEMP/change.json"
+          python -m tools.validator.cli --input "$RUNNER_TEMP/change.json" --repo-root . --json
+
+# 首次安装前 main 无此定义，因此必须用受信 bootstrap push 测试候选，并在本地
+# 使用已审查候选 validator 检查 main...head；不能把旧 PR 工作流的跳过当验收。
+# 后续控制面 PR 不自动执行候选测试：需维护者审查全部 diff 后，从受信运行环境
+# 测试固定候选 SHA。客户项目代码和依赖永不在本工作流执行。

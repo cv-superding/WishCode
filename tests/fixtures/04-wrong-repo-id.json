@@ -1,0 +1,17 @@
+{
+  "_comment": "同名但 immutable ID 不同的仓库：必须拒绝（防重建/抢注）。",
+  "_expected_decision": "REJECT",
+  "schema_version": 1,
+  "repository": {
+    "id": 1000000001,
+    "node_id": "R_kgDOFAKE000",
+    "full_name": "cv-superding/WishCode",
+    "owner": { "id": 105969686, "login": "cv-superding" }
+  },
+  "base": { "branch": "main", "sha": "1111111111111111111111111111111111111111" },
+  "head": { "sha": "2222222222222222222222222222222222222222" },
+  "author": { "id": 105969686, "login": "cv-superding" },
+  "files": [
+    { "path": "README.md", "status": "modified" }
+  ]
+}

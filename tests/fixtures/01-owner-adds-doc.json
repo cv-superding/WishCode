@@ -1,0 +1,16 @@
+{
+  "_comment": "所有者新增一份文档：应通过。",
+  "_expected_decision": "ACCEPT",
+  "schema_version": 1,
+  "repository": {
+    "id": 1488552932,
+    "node_id": "R_kgDOWLmD5A",
+    "owner": { "id": 105969686, "login": "cv-superding" }
+  },
+  "base": { "branch": "main", "sha": "1111111111111111111111111111111111111111" },
+  "head": { "sha": "2222222222222222222222222222222222222222" },
+  "author": { "id": 105969686, "login": "cv-superding" },
+  "files": [
+    { "path": "docs/operations-runbook.md", "status": "added", "mode": "100644" }
+  ]
+}

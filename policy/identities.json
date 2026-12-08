@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "note": "身份以 immutable numeric ID 为准。login 可改名，改名后必须由维护者更新本文件；未登记的 ID 一律按未知身份失败关闭。公众 PR 无权修改本文件。",
+  "users": [
+    {
+      "id": 105969686,
+      "login": "cv-superding",
+      "role": "owner",
+      "note": "仓库所有者，拥有基础设施与策略修改权"
+    }
+  ],
+  "trusted_collaborators": [],
+  "role_definitions": {
+    "owner": "可修改 policy/、registry/、tools/、.github/ 与任何项目目录",
+    "maintainer": "可修改非权限面基础设施；客户项目仍须逐项目授权，不能修改 policy/ 与 registry/",
+    "contributor": "只能修改 registry 中登记为本人所有的 projects/<login>/<slug>/ 目录"
+  }
+}

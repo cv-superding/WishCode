@@ -1,0 +1,50 @@
+{
+  "schema_version": 1,
+  "repository": {
+    "immutable_id": 1488552932,
+    "node_id": "R_kgDOWLmD5A",
+    "full_name": "cv-superding/WishCode",
+    "owner": {
+      "immutable_id": 105969686,
+      "login": "cv-superding"
+    },
+    "default_branch": "main",
+    "visibility": "public"
+  },
+  "allowed_base_branches": ["main"],
+  "bindings": {
+    "note": "所有自动化必须以 immutable_id 匹配仓库；full_name 与 login 仅用于人类可读展示。任何 full_name 相同但 immutable_id 不同的仓库一律拒绝。",
+    "require_immutable_id_match": true,
+    "require_owner_id_match": true
+  },
+  "protected_paths": [
+    ".github/",
+    "policy/",
+    "registry/",
+    "tools/",
+    "tests/",
+    "templates/",
+    "docs/",
+    ".gitignore",
+    ".gitattributes",
+    ".gitmodules",
+    "LICENSE",
+    "README.md",
+    "CONTRIBUTING.md",
+    "SECURITY.md",
+    "CODE_OF_CONDUCT.md",
+    "CODEOWNERS"
+  ],
+  "project_root": "projects/",
+  "limits": {
+    "max_files_per_change": 500,
+    "max_concurrent_builds_per_user": 1,
+    "max_new_projects_per_user_per_7_days": 3,
+    "max_global_concurrent_builds": 3,
+    "max_build_attempts_per_ticket": 2
+  },
+  "release": {
+    "enabled": false,
+    "reason": "源码ZIP不依赖构建沙箱，但真实Release链路尚未验收；平台构建另因隔离不可用blocked，见docs/security-model.md"
+  }
+}
