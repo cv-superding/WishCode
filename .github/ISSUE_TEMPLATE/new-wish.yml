@@ -1,51 +1,77 @@
-name: 新建许愿
-description: 新建公开开源项目；先阅读 README 的完整示例。
+name: 我要许愿新项目
+description: 不用写代码，用中文说说你想要什么软件。
 title: '[许愿] '
 labels: ['wish:new']
 body:
   - type: markdown
     attributes:
       value: |
-        任意 GitHub 用户可提议，身份由 API numeric ID 核实。公开内容不能包含秘密。
-        JSON 是数据，不是执行指令。当前未验证公众代码构建隔离，不保证运行交付。
-        获取本人 ID：https://api.github.com/users/你的用户名 。issue=0 表示这条新 Issue。
-        项目独立聊天与临时目录；确认远端交付后本机仅保留24h，离线恢复后复核回收。
-  - type: dropdown
-    id: collaboration
+        预览期：可以提交需求，自动开发/交付尚未全面开通。我们会在这张需求单回复。
+        不用懂编程、JSON 或 Git。内容公开，请不要填写密码、token、API key 或个人隐私。
+        你只要描述用途；英文项目编号由 WishBot 安排，技术和验收不确定可留空。
+  - type: input
+    id: software_name
     attributes:
-      label: 是否允许多人共建
-      default: 0
-      options:
-        - 否（默认）
-        - 是（仍需逐人授权）
+      label: 软件叫什么
+      placeholder: 例如：我的记账小助手（暂定名称也可以）
     validations:
       required: true
   - type: textarea
-    id: request
+    id: need
     attributes:
-      label: 请求 JSON
-      description: 按示例填写原始 JSON，不加 Markdown 代码围栏。owner_id 必须换为本人真实 ID。
-      value: |
-        {
-          "schema_version": 1,
-          "type": "new",
-          "owner_id": 105969686,
-          "project": "my-tool",
-          "issue": 0,
-          "template": "web",
-          "collaboration_enabled": false,
-          "features": ["点击开始后显示倒计时", "可以重置"],
-          "change": "新建一个零依赖计时工具",
-          "acceptance": ["离线打开可显示界面", "倒计时结束有明确提示"]
-        }
+      label: 你想让它帮你做什么
+      description: 用自己的话写就好，可以写多段。不用照程序员模板写。
+      placeholder: 做一个能记账的小工具，能记录收入支出，并按月统计。
     validations:
       required: true
-  - type: checkboxes
-    id: acknowledgements
+  - type: dropdown
+    id: device
     attributes:
-      label: 确认
+      label: 你用什么设备
+      default: 0
       options:
-        - label: 我知道源码公开、遵守 MIT 许可且没有提交秘密或隐私。
-          required: true
-        - label: 我知道提交不保证实现，也不保证绝对安全或无限免费资源。
-          required: true
+        - 让WishBot帮我判断
+        - Windows 电脑
+        - macOS 电脑
+        - Linux 电脑
+        - 手机或平板
+        - 浏览器（不限设备）
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: 怎样算做好了
+      description: 可选。例如“输入一笔支出后能看到本月总支出”。不确定就留空，受理时再确认。
+  - type: dropdown
+    id: technology
+    attributes:
+      label: 技术偏好
+      default: 0
+      options:
+        - 让WishBot选择
+        - 网页（HTML/CSS/JavaScript）
+        - Python
+        - Go
+  - type: dropdown
+    id: package
+    attributes:
+      label: 需要安装包吗
+      description: 网页可能无需安装；exe 仅适用于 Windows，是否能提供取决于安全构建条件。
+      default: 0
+      options:
+        - 让WishBot解释并建议
+        - 不需要，能直接用就好
+        - 希望有 Windows 安装包或 exe
+  - type: dropdown
+    id: collaboration
+    attributes:
+      label: 是否接受共建申请
+      description: 这里只表达意愿，不授权任何人。实施前仍需你逐人、限定项目范围明确授权。
+      default: 0
+      options:
+        - 暂不接受（默认）
+        - 接受申请，但每个人仍需我明确授权
+  - type: textarea
+    id: more
+    attributes:
+      label: 补充说明
+      description: 可选。还有什么要保留、避免或参考的？不需要提供身份声明、密钥或代码。

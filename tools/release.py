@@ -36,7 +36,10 @@ def publish_source(control, job_id, fence, worker, version, acceptance, api, bac
         control.guard(job_id,fence,worker)
         notes=(f"WishCode source-only\ncommit: {sha}\n"
                f"asset: {artifact['name']}\nSHA256: {artifact['sha256']}\n"
-               "源码包；未运行公众代码，不包含/不宣称平台可执行程序。\n")
+               "源码包；未运行公众代码，不包含/不宣称平台可执行程序。\n"
+               "agent：claude；模型展示名：gpt6.1sol；配置路由：group/xingchi-gpt6[1m]；"
+               "底层模型由路由决定、尚未独立确认。项目参与历史及实际验收见本版本README，"
+               "不据此标注推定历史版本全程使用该模型。\n")
         release=backend.ensure_draft(artifact['tag'],sha,notes)
         control.guard(job_id,fence,worker)
         asset=backend.ensure_asset(release,artifact['name'],artifact['data'])

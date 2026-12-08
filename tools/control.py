@@ -276,8 +276,12 @@ class Control:
             # 保留旧交付审计；generation 校验使旧清理任务立即失效。
         return self.project(key)["generation"]
 
-    def bind_chat(self, key, receipt, workspace, path):
+    def bind_chat(self, key, receipt, workspace, path, *, lease=None):
         with self.transaction():
+            if lease is not None:
+                job = self.guard(**lease)
+                if job['project'] != key:
+                    raise Denied('租约不属于待绑定项目')
             p = self.project(key)
             launch = receipt.get("launch", {})
             if receipt.get("surface") != "chat" or receipt.get("agent") != "claude" or not receipt.get("sessionId"):

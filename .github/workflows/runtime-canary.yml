@@ -1,0 +1,45 @@
+name: Supervised runtime canary
+run-name: '${{ inputs.validation_id }}'
+
+# 仅main上手动监督；此首阶段没有取回或执行任何客户代码。
+on:
+  workflow_dispatch:
+    inputs:
+      validation_id:
+        description: '唯一ID：wc-canary-后跟32位小写hex；同一请求不得重复dispatch'
+        required: true
+        type: string
+      candidate_sha:
+        description: '40位完整SHA，仅绑定输入身份；本canary不下载客户代码'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: wishcode-runtime-canary
+  cancel-in-progress: false
+
+jobs:
+  canary:
+    if: github.repository_id == '1488552932' && github.event.repository.visibility == 'public' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Checkout trusted main control only
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          fetch-depth: 1
+          sparse-checkout: |
+            tools/runtime_canary
+          sparse-checkout-cone-mode: false
+      - name: Validate inputs and execute trusted no-customer canary
+        env:
+          VALIDATION_ID: ${{ inputs.validation_id }}
+          CANDIDATE_SHA: ${{ inputs.candidate_sha }}
+        run: |
+          set -euo pipefail
+          python3 -I tools/runtime_canary/run.py --validation-id "$VALIDATION_ID" --candidate-sha "$CANDIDATE_SHA"

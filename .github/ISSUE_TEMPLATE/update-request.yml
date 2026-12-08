@@ -1,28 +1,36 @@
-name: 更新已有项目
-description: 所有人可提议；仅原作者或已授权协作者可实施。
+name: 我要修改已有项目
+description: 粘贴原来的需求单或项目链接，用中文说想改什么。
 title: '[更新] '
 labels: ['wish:new', 'type:update']
 body:
   - type: markdown
     attributes:
       value: |
-        owner_id 是原作者 numeric ID，不是当前申请者。project/issue 指向原项目与原许愿。
-        改名不改变归属；代码继续放在登记目录。未授权者提议不会自动开发或合并。
-        后续只按固定 SHA 取回该项目，不下载其他客户代码；下载不代表允许运行。
-  - type: textarea
-    id: request
+        预览期：可以提交修改建议，自动开发/交付尚未全面开通。不会因为提交表单就自动开工。
+        不用知道项目目录、版本、作者编号或 JSON；粘贴原来的链接就好。
+        任何人可建议，但只有项目原作者或已被明确授权的人可实施。不要填写密码或隐私。
+  - type: input
+    id: original
     attributes:
-      label: 请求 JSON
-      description: 原始 JSON，不加代码围栏。请替换 owner_id、project、原 Issue 和验收标准。
-      value: |
-        {
-          "schema_version": 1,
-          "type": "update",
-          "owner_id": 105969686,
-          "project": "my-tool",
-          "issue": 2,
-          "change": "新增暂停与继续，不改变原有重置行为",
-          "acceptance": ["暂停后数字不变化", "继续后从原数值倒计时"]
-        }
+      label: 原来的需求单或项目链接
+      description: 请粘贴本仓库原始 Issue 链接，或项目目录链接；找不到可以先去原需求单留言。
+      placeholder: https://github.com/cv-superding/WishCode/issues/2
     validations:
       required: true
+  - type: textarea
+    id: change
+    attributes:
+      label: 你想改什么
+      placeholder: 增加导出 Excel，其他功能保留。
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: 怎样算改好了
+      description: 可选。例如“点击导出后能下载并打开表格”。不确定可以留空。
+  - type: textarea
+    id: more
+    attributes:
+      label: 补充说明
+      description: 可选。哪些原功能一定要保留？目前遇到了什么问题？
