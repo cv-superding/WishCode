@@ -77,9 +77,9 @@ def self_check(repo_root: Path) -> Report:
         report.add(Violation(SCHEMA_INVALID, FATAL, "registry/projects.json schema_version 必须为 1"))
 
     repo = policy.get("repository") or {}
-    if not isinstance(repo.get("immutable_id"), int):
+    if type(repo.get("immutable_id")) is not int or repo['immutable_id'] <= 0:
         report.add(Violation(SCHEMA_INVALID, FATAL, "repository.immutable_id 缺失"))
-    if not isinstance((repo.get("owner") or {}).get("immutable_id"), int):
+    if type((repo.get("owner") or {}).get("immutable_id")) is not int or repo['owner']['immutable_id'] <= 0:
         report.add(Violation(SCHEMA_INVALID, FATAL, "repository.owner.immutable_id 缺失"))
 
     seen_ids: set[int] = set()
@@ -87,7 +87,7 @@ def self_check(repo_root: Path) -> Report:
     for entry in (identities.get("users") or []) + (identities.get("trusted_collaborators") or []):
         uid = entry.get("id")
         login = entry.get("login")
-        if not isinstance(uid, int) or uid <= 0:
+        if type(uid) is not int or uid <= 0:
             report.add(Violation(SCHEMA_INVALID, FATAL, f"身份条目 id 非法: {entry!r}"))
             continue
         if uid in seen_ids:
@@ -101,15 +101,23 @@ def self_check(repo_root: Path) -> Report:
             report.add(Violation(SCHEMA_INVALID, FATAL, f"login '{login}' 重复（大小写不敏感）"))
         seen_logins.add(key)
 
-    seen_slugs: set[str] = set()
+    seen_slugs: set[tuple[int, str]] = set()
     for proj in registry.get("projects") or []:
         slug = proj.get("slug")
         if not isinstance(slug, str) or not slug:
             report.add(Violation(SCHEMA_INVALID, FATAL, f"项目条目缺少 slug: {proj!r}"))
             continue
-        if slug in seen_slugs:
-            report.add(Violation(SCHEMA_INVALID, FATAL, f"项目 slug '{slug}' 重复"))
-        seen_slugs.add(slug)
+        if type(proj.get('owner_id')) is not int or proj['owner_id'] <= 0:
+            report.add(Violation(SCHEMA_INVALID, FATAL, '项目 owner_id 必须为正整数'))
+            continue
+        directory = proj.get('directory')
+        from .pathcheck import validate_path
+        if not isinstance(directory, str) or len(directory.split('/')) != 3 or directory.split('/')[0] != 'projects' or directory.split('/')[2] != slug or validate_path(directory):
+            report.add(Violation(SCHEMA_INVALID, FATAL, '项目必须有受信固定 directory'))
+        project_id = (proj.get('owner_id'), slug)
+        if project_id in seen_slugs:
+            report.add(Violation(SCHEMA_INVALID, FATAL, f"项目 owner/slug '{project_id}' 重复"))
+        seen_slugs.add(project_id)
         if not isinstance(proj.get("owner_id"), int):
             report.add(Violation(SCHEMA_INVALID, FATAL, f"项目 '{slug}' 缺少 owner_id"))
         elif proj["owner_id"] not in seen_ids:

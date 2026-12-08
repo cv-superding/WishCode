@@ -1,5 +1,7 @@
 # Checkpoint 2026-12-08
 
+> 历史交接记录：以下是旧 worker 暂停时事实，不是当前能力声明。续接 worker 已核实指定路由/xhigh；最新状态请看 README、operations-runbook 与 verification。此文件保留旧记录，不据此重复暂停或沿用已过期测试/CI结论。
+
 ## 为什么停下
 
 协调者转达所有者要求：所有 WishCode 开发/审查必须统一使用

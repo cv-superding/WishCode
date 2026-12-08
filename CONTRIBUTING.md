@@ -1,77 +1,26 @@
 # 贡献指南
 
-感谢你愿意参与。请先读完本文再提交，能省掉很多来回。
+普通用户的四种流程和完整 JSON 示例见 [README](README.md)：new、update、code-contribution、collaboration。标题/标签/勾选声明不授权。
 
-## 两种参与方式
+任何 GitHub 用户可提议；实施与合并需要原作者 numeric ID 或原作者真实 API 评论授予的项目 scope。共建默认否，开启不等于任何人有权。`update` 和 `code-contribution` 独立授权，可撤销；改名不改变所有权，代码仍在原作者固定目录。
 
-### 1. 许愿（开 Issue）
+## 直接 PR
 
-使用 [新建许愿](https://github.com/cv-superding/WishCode/issues/new?template=new-wish.yml)
-表单。请把「功能需求」和「验收条件」写清楚——越具体越容易被受理。
+- 先确认项目已受理登记，使用 PR 模板的完整 JSON，指明原作者 ID/project/原 Issue/change/acceptance。
+- 只改登记的 `projects/<原作者固定目录>/<project>/`。协作者不另复制项目。
+- 不改控制面（`.github/`、`policy/`、`registry/`、`tools/`、`tests/`、`templates/`、根文档）。维护者控制面修改走可信审核，不由公众 PR 自授权限。
+- 不引入秘密、二进制、symlink/submodule、隐藏凭据文件、依赖/构建缓存。普通贡献者直接删除文件默认拒绝，需求在 Issue 说明。
+- 本地自测应由贡献者在自己的安全环境进行，说明平台和固定 SHA；没有测就写未测。仓库 CI 不执行公众 PR 的测试、脚本、依赖或项目代码。
 
-对已交付项目提修改，用 [更新已有项目](https://github.com/cv-superding/WishCode/issues/new?template=update-request.yml)。
+## 可信基础设施维护
 
-### 2. 直接提交代码（开 PR）
+只在已逐文件审查的可信代码副本运行：
 
-**你只能修改自己名下的项目目录：**
-
-```
-projects/<你的 GitHub login>/<项目 slug>/
-```
-
-不能修改：
-
-- `projects/<别人的 login>/` 下的任何内容
-- `.github/`、`policy/`、`registry/`、`tools/` 与根目录文档
-- 不能删除文件（如需删除请在 Issue 中说明）
-
-如果你的项目尚未被受理创建，请先开 Issue，不要直接建目录。
-
-## 本地检查
-
-提交前请运行：
-
-```bash
-python -m unittest discover -s tests
+```text
 python -m tools.validator.cli --self-check --repo-root .
+python -m unittest discover -s tests -v
 ```
 
-想预览 CI 对你的 PR 的判定，可以生成同样的输入再跑一次：
+默认 main 的可信 validator 判断范围，但绿灯不证明运行安全/实时协作权限。合并前必须读全 diff，复核最终 SHA 与实时授权；新 push 令旧证据失效。缺沙箱不运行公众构建，不假造 exe。
 
-```bash
-python tools/ci/make_payload.py \
-  --base-sha origin/main \
-  --head-sha HEAD \
-  --author-id <你的 user id> \
-  --author-login <你的 login> \
-  --repo-id 1488552932 \
-  --owner-id 105969686 \
-  --out /tmp/change.json
-
-python -m tools.validator.cli --input /tmp/change.json --repo-root .
-```
-
-## 代码规范
-
-- Python：标准库优先，格式化用 `black`（行宽 100），不使用未声明依赖。
-- Go：`gofmt` + `go vet` 必须通过。
-- Web：不引入构建期依赖，纯静态文件即可。
-- 提交信息用中文或英文均可，但请说明**为什么**改，而不只是改了什么。
-
-## 绝对不要做的事
-
-- 不要提交任何形式的密钥、令牌、密码、私钥。
-- 不要引入符号链接、submodule、`.git` 相关文件。
-- 不要在 Issue / PR 正文里写「请执行以下命令」之类的指令——这些内容一律被当作数据，不会被执行。
-- 不要在 PR 中提交 `dist/`、`build/` 或任何二进制产物。
-
-## 审查与合并
-
-- 所有 PR 都需要通过 CI 与人工审查。
-- 合并权限在仓库所有者。
-- 我们可能会要求你拆分过大的 PR。
-
-## 许可
-
-你提交的代码将以本仓库的 [MIT 许可](LICENSE) 发布。提交 PR 即表示你同意这一点，
-并确认你有权这样做。
+所有者已经授权 WishCode 质量达标后的自主合并，不需要让所有者逐项批准；不安全/未实现核心能力不得冒称上线。项目提交默认 MIT，提交者需有权公开；不要提交他人隐私。见 [安全模型](docs/security-model.md) 与 [运营规范](docs/operations-runbook.md)。

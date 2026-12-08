@@ -160,7 +160,18 @@ def main(argv: list[str] | None = None) -> int:
     try:
         raw = _git("diff", "--raw", "-z", "--find-renames", f"{args.base_sha}...{args.head_sha}")
         files = parse_raw_z(raw)
-    except PayloadError as exc:
+        # 仅读取完整 head 树元数据，检测与未修改文件/目录的大小写碰撞和链接。
+        tree_raw = _git('ls-tree', '-rz', '--full-tree', args.head_sha)
+        entries = []
+        for record in tree_raw.split(b'\0'):
+            if not record:
+                continue
+            meta, path = record.split(b'\t', 1)
+            mode, kind, oid = meta.decode('ascii').split(' ')
+            entries.append({'path': path.decode('utf-8'), 'mode': mode})
+        if len(entries) > 20000:
+            raise PayloadError('完整树超过元数据检查上限，需人工拆分审查')
+    except (PayloadError, ValueError, UnicodeError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
 
@@ -174,6 +185,7 @@ def main(argv: list[str] | None = None) -> int:
         author_login=args.author_login,
         files=files,
     )
+    payload['tree_entries'] = entries
     Path(args.out).write_text(
         json.dumps(payload, ensure_ascii=False, indent=2) + "\n",
         encoding="utf-8",

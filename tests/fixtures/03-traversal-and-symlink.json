@@ -8,6 +8,7 @@
     "owner": { "id": 105969686, "login": "cv-superding" }
   },
   "base": { "branch": "main", "sha": "1111111111111111111111111111111111111111" },
+  "head": { "sha": "2222222222222222222222222222222222222222" },
   "author": { "id": 105969686, "login": "cv-superding" },
   "files": [
     { "path": "projects/cv-superding/demo/../../../etc/passwd", "status": "added" },

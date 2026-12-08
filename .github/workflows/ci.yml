@@ -1,203 +1,96 @@
 name: CI
 
-# 安全要点：
-#  1. 只用 `pull_request`，不用 `pull_request_target`。fork PR 的 GITHUB_TOKEN
-#     是只读的，且无法访问仓库 secrets。
-#  2. 「验证」类 job 只从受信任的 base 分支取代码，绝不执行 PR 提供的脚本。
-#  3. 唯一会执行 PR 代码的 job 是 `trusted-author-tests`，且仅限已在
-#     policy/identities.json 登记为 owner/maintainer 的作者。
-#  4. checkout 不持久化凭据。
-#  5. 所有 action 固定到 commit SHA（tag 可被移动）。
-#  6. 最小权限：默认只读。
-
+# 此工作流只由默认分支定义。外部候选只读取 git 元数据，从不 checkout/执行。
+# pull_request_target 不能与 PR checkout、PR action、PR 依赖或脚本混用。
 on:
+  pull_request_target:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
   push:
-    branches: [main]
-  pull_request:
-    branches: [main]
+    branches: [main, bootstrap/secure-wishcode-v1]
 
 permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.ref }}
+  group: trusted-ci-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
-  # 在受信任 base 代码上运行验证器自身的单元测试。
-  # base 若尚无 tools/（bootstrap 期），显式记录并跳过，而不是静默通过。
   trusted-tests:
-    name: Trusted validator tests (base)
+    name: Trusted infrastructure tests
+    # bootstrap 是经本地逐文件审核的所有者同仓库分支；不能扩展到任意 PR 作者。
+    if: github.repository_id == '1488552932'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - name: Checkout trusted base (no credentials)
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.2.2
+      - name: Checkout trusted control code only
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           persist-credentials: false
-          ref: ${{ github.event.pull_request.base.sha || github.sha }}
-
+          ref: ${{ github.event_name == 'pull_request_target' && github.event.pull_request.base.sha || github.sha }}
+          fetch-depth: 1
+          sparse-checkout: |
+            tools
+            tests
+            policy
+            registry
+            templates
+            .github/ISSUE_TEMPLATE
+          sparse-checkout-cone-mode: true
       - name: Set up Python
-        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
         with:
-          python-version: "3.12"
-
-      - name: Self-check policy files
+          python-version: '3.12'
+      - name: Test trusted infrastructure, never customer projects
         run: |
           set -euo pipefail
-          if [ ! -d tools/validator ]; then
-            echo "::notice::base 分支尚无 tools/validator（bootstrap 阶段），跳过 self-check。"
-            exit 0
-          fi
+          test -f tools/validator/cli.py
+          test -f tests/test_control.py
           python -m tools.validator.cli --self-check --repo-root .
-
-      - name: Run validator unit tests
-        run: |
-          set -euo pipefail
-          if [ ! -d tests ]; then
-            echo "::notice::base 分支尚无 tests/（bootstrap 阶段），跳过单元测试。"
-            exit 0
-          fi
           python -m unittest discover -s tests -v
 
-  # 对 PR 的变更范围做安全判定。只读 git 元数据，不执行 PR 代码。
   change-scope:
-    name: Change scope validation (trusted base validator)
-    if: github.event_name == 'pull_request'
+    name: Trusted base scope validation
+    if: github.event_name == 'pull_request_target' && github.repository_id == '1488552932'
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    needs: trusted-tests
     steps:
-      - name: Checkout trusted base (no credentials)
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.2.2
+      - name: Checkout trusted base control only
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           persist-credentials: false
           ref: ${{ github.event.pull_request.base.sha }}
           fetch-depth: 0
-
-      - name: Fetch PR head as a bare object (never checked out)
-        env:
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-        run: |
-          set -euo pipefail
-          git fetch --no-tags --depth=1 origin "$HEAD_SHA"
-          git cat-file -e "$HEAD_SHA^{commit}"
-          echo "base=$BASE_SHA head=$HEAD_SHA"
-
+          sparse-checkout: |
+            tools
+            policy
+            registry
+          sparse-checkout-cone-mode: true
       - name: Set up Python
-        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
         with:
-          python-version: "3.12"
-
-      - name: Build change payload from git metadata
+          python-version: '3.12'
+      - name: Read candidate objects and validate using trusted base
         env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
           AUTHOR_ID: ${{ github.event.pull_request.user.id }}
           AUTHOR_LOGIN: ${{ github.event.pull_request.user.login }}
           BASE_REF: ${{ github.event.pull_request.base.ref }}
+          REPO_ID: ${{ github.repository_id }}
+          OWNER_ID: ${{ github.event.repository.owner.id }}
         run: |
           set -euo pipefail
-          if [ ! -f tools/ci/make_payload.py ]; then
-            echo "::warning::base 分支尚无 tools/ci/make_payload.py（bootstrap 阶段），跳过范围判定。"
-            echo "本次跳过由人工审查补偿；合并后该检查将对后续所有 PR 生效。" > "$RUNNER_TEMP/skipped.txt"
-            exit 0
-          fi
-          python tools/ci/make_payload.py \
-            --base-sha "$BASE_SHA" \
-            --head-sha "$HEAD_SHA" \
-            --branch "$BASE_REF" \
-            --author-id "$AUTHOR_ID" \
-            --author-login "$AUTHOR_LOGIN" \
-            --repo-id 1488552932 \
-            --owner-id 105969686 \
-            --out "$RUNNER_TEMP/change.json"
+          test -f tools/ci/make_payload.py
+          git fetch --no-tags origin "$HEAD_SHA"
+          git cat-file -e "$HEAD_SHA^{commit}"
+          python tools/ci/make_payload.py --base-sha "$BASE_SHA" --head-sha "$HEAD_SHA" \
+            --branch "$BASE_REF" --author-id "$AUTHOR_ID" --author-login "$AUTHOR_LOGIN" \
+            --repo-id "$REPO_ID" --owner-id "$OWNER_ID" --out "$RUNNER_TEMP/change.json"
+          python -m tools.validator.cli --input "$RUNNER_TEMP/change.json" --repo-root . --json
 
-      - name: Validate change scope
-        run: |
-          set -euo pipefail
-          if [ ! -f "$RUNNER_TEMP/change.json" ]; then
-            echo "::notice::bootstrap 阶段无 payload，范围判定已跳过。"
-            exit 0
-          fi
-          python -m tools.validator.cli \
-            --input "$RUNNER_TEMP/change.json" \
-            --repo-root . \
-            --json | tee "$RUNNER_TEMP/report.json"
-
-  # 确保 PR 没有改动 CI 自身。这是对 change-scope 的补充检查，
-  # 因为一旦 workflow 文件被改，后续运行的规则就不可信了。
-  workflow-integrity:
-    name: Workflow integrity
-    if: github.event_name == 'pull_request'
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - name: Checkout trusted base
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.2.2
-        with:
-          persist-credentials: false
-          ref: ${{ github.event.pull_request.base.sha }}
-          fetch-depth: 0
-
-      - name: Reject changes to workflow files by non-owners
-        env:
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          AUTHOR_ID: ${{ github.event.pull_request.user.id }}
-        run: |
-          set -euo pipefail
-          git fetch --no-tags --depth=1 origin "$HEAD_SHA"
-          changed=$(git diff --name-only "$BASE_SHA...$HEAD_SHA" -- .github/ || true)
-          if [ -z "$changed" ]; then
-            echo "未改动 .github/，通过。"
-            exit 0
-          fi
-          echo "检测到 .github/ 变更："
-          echo "$changed"
-          # 只有 owner（immutable id 105969686）可以改 CI 配置
-          if [ "$AUTHOR_ID" != "105969686" ]; then
-            echo "::error::只有仓库所有者可以修改 .github/ 下的文件。"
-            exit 1
-          fi
-          echo "作者为所有者，允许。"
-
-  # 唯一执行 PR 代码的 job。仅限受信任作者（owner/maintainer）。
-  # 理由：只有他们有权提交会被执行的代码；fork 作者的代码一律不在本仓库执行。
-  trusted-author-tests:
-    name: PR code tests (trusted authors only)
-    if: |
-      github.event_name == 'pull_request' &&
-      (github.event.pull_request.user.id == 105969686)
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - name: Checkout PR head
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.2.2
-        with:
-          persist-credentials: false
-          ref: ${{ github.event.pull_request.head.sha }}
-
-      - name: Set up Python
-        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
-        with:
-          python-version: "3.12"
-
-      - name: Self-check policy files
-        run: |
-          set -euo pipefail
-          if [ ! -d tools/validator ]; then
-            echo "::notice::尚无 tools/validator，跳过。"
-            exit 0
-          fi
-          python -m tools.validator.cli --self-check --repo-root .
-
-      - name: Run validator unit tests
-        run: |
-          set -euo pipefail
-          if [ ! -d tests ]; then
-            echo "::notice::尚无 tests/，跳过。"
-            exit 0
-          fi
-          python -m unittest discover -s tests -v
+# 首次安装前 main 无此定义，因此必须用受信 bootstrap push 测试候选，并在本地
+# 使用已审查候选 validator 检查 main...head；不能把旧 PR 工作流的跳过当验收。
+# 后续控制面 PR 不自动执行候选测试：需维护者审查全部 diff 后，从受信运行环境
+# 测试固定候选 SHA。客户项目代码和依赖永不在本工作流执行。

@@ -11,6 +11,7 @@
 
 from __future__ import annotations
 
+import re
 from typing import Any, Dict, List, Tuple
 
 from . import identity, pathcheck
@@ -69,6 +70,12 @@ def validate_schema(payload: Any) -> List[Violation]:
     if not isinstance(base, dict) or not isinstance(base.get("branch"), str):
         bad("缺少 base.branch")
 
+    for field in ('base', 'head'):
+        value = payload.get(field)
+        if not isinstance(value, dict) or not isinstance(value.get('sha'), str) or not re.fullmatch(r'[0-9a-f]{40}', value['sha']):
+            bad(f'{field}.sha 必须为完整40位 commit SHA')
+    if 'limits' in payload and not isinstance(payload['limits'], dict):
+        bad('limits 必须为对象')
     author = payload.get("author")
     if not isinstance(author, dict):
         bad("缺少 author 对象")
@@ -78,6 +85,11 @@ def validate_schema(payload: Any) -> List[Violation]:
         if not isinstance(author.get("login"), str):
             bad("author.login 必须是字符串")
 
+    if 'tree_entries' in payload:
+        entries = payload['tree_entries']
+        if not isinstance(entries, list) or len(entries) > 20000 or any(
+                not isinstance(e, dict) or not isinstance(e.get('path'), str) or not isinstance(e.get('mode'), str) for e in entries):
+            bad('tree_entries 元数据非法或超限')
     files = payload.get("files")
     if not isinstance(files, list):
         bad("files 必须是数组")
@@ -88,7 +100,7 @@ def validate_schema(payload: Any) -> List[Violation]:
             continue
         if not isinstance(f.get("path"), str) or f.get("path") == "":
             bad(f"files[{i}].path 必须是非空字符串")
-        if f.get("status") not in VALID_STATUSES:
+        if not isinstance(f.get('status'), str) or f.get("status") not in VALID_STATUSES:
             bad(f"files[{i}].status 非法：{f.get('status')!r}")
         if f.get("status") == "renamed" and not isinstance(f.get("previous_path"), str):
             bad(f"files[{i}] 为 renamed 但缺少 previous_path")
@@ -115,34 +127,22 @@ def _project_dir_owner_ok(
     if not identity.valid_slug(slug):
         return False, [Violation(PROJECT_SLUG_INVALID, DENY, f"项目 slug '{slug}' 不合法")], None
 
-    # 必须逐字符精确匹配：Windows/macOS 文件系统大小写不敏感，
-    # projects/Alice 与 projects/alice 可能是同一个目录，折叠比较会放过混淆。
-    if dir_login != author_login:
-        return False, [
-            Violation(
-                NOT_PROJECT_OWNER,
-                DENY,
-                f"作者 '{author_login}' 不得修改 '{dir_login}' 名下的项目",
-            )
-        ], slug
-
-    entry = identity.find_project(registry, author_id, slug)
+    # 目录必须来自受信固定映射，不能回退到当前作者 login（改名/旧名被重用会越权）。
+    # numeric ID 保持所有权，API 改名不移动源码；协作者永远写原作者目录。
+    directory = "/".join(segments[:3])
+    entry = next((p for p in registry.get("projects", [])
+                  if p.get("slug") == slug and p.get("directory") == directory), None)
     if entry is None:
-        return False, [
-            Violation(
-                PROJECT_UNREGISTERED,
-                DENY,
-                f"项目 '{author_login}/{slug}' 未在 registry/projects.json 登记，"
-                "需先由自动化受理创建",
-            )
-        ], slug
-
-    if entry.get("owner_id") != author_id:
-        return False, [
-            Violation(NOT_PROJECT_OWNER, DENY, f"项目 '{slug}' 的 owner_id 与作者不一致")
-        ], slug
-
-    return True, out, slug
+        code = NOT_PROJECT_OWNER if dir_login != author_login else PROJECT_UNREGISTERED
+        return False, [Violation(code, DENY,
+                       f"项目 '{directory}' 未登记或不属于该作者；需先受理")], slug
+    if entry.get("owner_id") == author_id:
+        return True, out, slug
+    grants = entry.get("collaborators", []) if entry.get("collaboration_enabled") is True else []
+    if any(g.get("id") == author_id and "code-contribution" in g.get("scopes", []) for g in grants):
+        return True, out, slug
+    return False, [Violation(NOT_PROJECT_OWNER, DENY,
+                   f"作者 {author_id} 没有 '{directory}' 的 code-contribution 授权")], slug
 
 
 def evaluate(
@@ -153,7 +153,8 @@ def evaluate(
 ) -> Report:
     """执行完整校验并返回 Report。"""
     report = Report()
-    report.repo_id = (payload or {}).get("repository", {}).get("id") if isinstance(payload, dict) else None
+    repo = payload.get('repository') if isinstance(payload, dict) else None
+    report.repo_id = repo.get('id') if isinstance(repo, dict) else None
 
     schema_problems = validate_schema(payload)
     if schema_problems:
@@ -223,6 +224,17 @@ def evaluate(
     for v in pathcheck.validate_paths(all_paths, modes):
         report.add(v)
 
+    if 'tree_entries' in payload:
+        entries = payload['tree_entries']
+        tree_paths = [e['path'] for e in entries]
+        # 文件路径及每级祖先均比较，覆盖 src/A 与 Src/B 这种目录碰撞。
+        directory_paths = {p for path in tree_paths for p in ['/'.join(path.split('/')[:i]) for i in range(1, len(path.split('/'))+1)]}
+        for problem in pathcheck.detect_case_conflicts(sorted(directory_paths)):
+            report.add(problem)
+        for entry in entries:
+            for problem in pathcheck.validate_path(entry['path']) + pathcheck.validate_git_mode(entry['path'], entry['mode']):
+                report.add(problem)
+
     report.checked_paths = list(dict.fromkeys(all_paths))
 
     # 6) 逐文件范围判定
@@ -231,6 +243,22 @@ def evaluate(
         status = f["status"]
         path = f["path"]
         segments = path.split("/")
+
+        # 重命名来源也是被移除路径；目标受保护/可写不能跳过来源权限校验。
+        previous = f.get('previous_path') if status == 'renamed' else None
+        if previous:
+            source_protected = any(previous == prot or previous.startswith(prot + '/') for prot in protected)
+            if source_protected:
+                touched_protected[previous] = True
+                if role != 'owner' and (role != 'maintainer' or previous.startswith(('policy/', 'registry/'))):
+                    report.add(Violation(PROTECTED_PATH, DENY, '无权重命名受保护来源', previous))
+            elif role != 'owner':
+                if not previous.startswith(project_root + '/'):
+                    report.add(Violation(RENAME_SOURCE_INVALID, DENY, '重命名来源不在项目目录', previous))
+                else:
+                    _, problems, _ = _project_dir_owner_ok(previous.split('/'), author_login, author_id, registry, project_root)
+                    for problem in problems:
+                        report.add(Violation(problem.code, problem.severity, problem.detail, previous))
 
         is_protected = any(
             path == prot or path.startswith(prot + "/") for prot in protected
@@ -262,14 +290,7 @@ def evaluate(
         if role == "owner":
             continue
 
-        if role == "maintainer":
-            # maintainer 可动项目目录，但必须仍落在 project_root 下
-            if not path.startswith(project_root + "/"):
-                report.add(
-                    Violation(OUTSIDE_ALLOWLIST, DENY, f"'{path}' 不在项目根目录下", path)
-                )
-            continue
-
+        # maintainer 不是客户项目的隐式协作者，仍须项目范围授权。
         # contributor
         if status == "removed":
             report.add(

@@ -50,8 +50,8 @@ IDENTITIES = {
 REGISTRY = {
     "schema_version": 1,
     "projects": [
-        {"owner_id": 42, "slug": "hello", "platform": "python"},
-        {"owner_id": 105969686, "slug": "wishcode-demo", "platform": "go"},
+        {"owner_id": 42, "slug": "hello", "platform": "python", "directory": "projects/alice/hello"},
+        {"owner_id": 105969686, "slug": "wishcode-demo", "platform": "go", "directory": "projects/cv-superding/wishcode-demo"},
     ],
 }
 
@@ -97,14 +97,14 @@ class TestHappyPath(unittest.TestCase):
         )
         self.assertEqual(r.decision, "ACCEPT")
 
-    def test_maintainer_edits_project_dir(self):
+    def test_maintainer_without_project_grant_is_rejected(self):
         r = run(
             payload(
                 author={"id": 99, "login": "bob"},
                 files=[{"path": "projects/alice/hello/src/x.py", "status": "modified"}],
             )
         )
-        self.assertEqual(r.decision, "ACCEPT")
+        self.assertEqual(r.decision, "REJECT")
 
 
 class TestFailClosed(unittest.TestCase):

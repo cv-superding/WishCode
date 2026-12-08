@@ -4,5 +4,5 @@ contact_links:
     url: https://github.com/cv-superding/WishCode/security/advisories/new
     about: 请勿在公开 Issue 中披露安全漏洞细节。
   - name: 使用问题与讨论
-    url: https://github.com/cv-superding/WishCode/discussions
+    url: https://github.com/cv-superding/WishCode/issues/new?template=bug-report.yml
     about: 不确定该开哪种 Issue 时，可以先在这里问。

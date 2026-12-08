@@ -3,7 +3,7 @@
 设计要点：
 * 复用 ``tools.validator`` 的 login/slug/路径规则，不另写一套。
 * 目标路径必须落在 ``projects/<login>/<slug>/`` 下；生成前重新校验一次。
-* 不覆盖已存在的目录（除非显式 ``--force``），避免误伤。
+* 不覆盖或删除已存在的目录，``--force`` 同样拒绝，避免误伤。
 * 不做任何网络请求、不执行模板内容。
 """
 
@@ -101,16 +101,17 @@ def scaffold(
     values = build_values(login, slug, platform, description)
     values["OWNER_ID"] = str(owner_id)
 
-    target = (repo_root / "projects" / login / slug).resolve()
-    projects_root = (repo_root / "projects").resolve()
+    target = (repo_root / "projects" / login / slug).absolute()
+    for ancestor in [target, *target.parents]:
+        if ancestor.exists() and (ancestor.is_symlink() or getattr(ancestor.lstat(), 'st_file_attributes', 0) & 0x400):
+            raise ScaffoldError('目标祖先含链接/reparse point，拒绝生成')
+    projects_root = (repo_root / "projects").absolute()
     # 二次防线：即使路径校验被绕过，也必须在 projects/ 之内
     if projects_root not in target.parents:
         raise ScaffoldError(f"目标目录逃出 projects/: {target}")
 
-    if target.exists():
-        if not force:
-            raise ScaffoldError(f"目标目录已存在：{target}（使用 --force 覆盖）")
-        shutil.rmtree(target)
+    if target.exists() or force:
+        raise ScaffoldError(f'不覆盖既有目录；--force 已禁用：{target}')
 
     platform_dir = TEMPLATES / platform
     if not platform_dir.is_dir():
@@ -144,12 +145,11 @@ def register_project(
     data = json.loads(registry_path.read_text(encoding="utf-8"))
     projects = data.setdefault("projects", [])
     for p in projects:
-        if p.get("slug") == slug:
-            raise ScaffoldError(f"slug '{slug}' 已被占用（owner_id={p.get('owner_id')}）")
         if p.get("owner_id") == owner_id and p.get("slug") == slug:
             raise ScaffoldError("项目已登记")
     projects.append(
-        {"owner_id": owner_id, "login": login, "slug": slug, "platform": platform}
+        {"owner_id": owner_id, "login": login, "slug": slug, "platform": platform,
+         "directory": f'projects/{login}/{slug}', "collaboration_enabled": False, "collaborators": []}
     )
     projects.sort(key=lambda p: (p.get("login", ""), p.get("slug", "")))
     registry_path.write_text(
@@ -168,7 +168,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--description", default="", help="一句话描述")
     parser.add_argument("--repo-root", default=str(REPO_ROOT))
     parser.add_argument("--register", action="store_true", help="同时写入 registry/projects.json")
-    parser.add_argument("--force", action="store_true", help="覆盖已存在的目标目录")
+    parser.add_argument("--force", action="store_true", help="已禁用：不会覆盖或删除已有目录")
     args = parser.parse_args(argv)
 
     root = Path(args.repo_root).resolve()

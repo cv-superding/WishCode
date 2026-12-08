@@ -40,6 +40,7 @@ class TestCliEndToEnd(unittest.TestCase):
                 "owner": {"id": 105969686},
             },
             "base": {"branch": "main", "sha": "a" * 40},
+            "head": {"sha": "b" * 40},
             "author": {"id": 105969686, "login": "cv-superding"},
             "files": [{"path": "docs/state-machine.md", "status": "added"}],
         }

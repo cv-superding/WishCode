@@ -12,7 +12,7 @@
   "trusted_collaborators": [],
   "role_definitions": {
     "owner": "可修改 policy/、registry/、tools/、.github/ 与任何项目目录",
-    "maintainer": "可修改基础设施与任何项目目录，但不能修改本身份映射中的 owner 条目",
+    "maintainer": "可修改非权限面基础设施；客户项目仍须逐项目授权，不能修改 policy/ 与 registry/",
     "contributor": "只能修改 registry 中登记为本人所有的 projects/<login>/<slug>/ 目录"
   }
 }

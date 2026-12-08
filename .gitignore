@@ -18,7 +18,11 @@ node_modules/
 .mypy_cache/
 .ruff_cache/
 
-# 本地运行状态与日志（运行状态只应存放在 GitHub 侧）
+# 运行状态仅共享可信控制目录/Item；不得提交数据库或客户缓存
+*.sqlite*
+.wishcode-control/
+.wishcode-clients/
+# 本地运行日志
 *.log
 tmp/
 .tmp/

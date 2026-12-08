@@ -1,80 +1,21 @@
-# 许愿工单状态机
+# 状态、幂等与恢复
 
-状态**只**存放在 GitHub Issue / Pull Request 的标签上。Bot 进程内存中不保存任何
-运行状态——进程重启、机器更换、Orca 会话结束都不会丢失进度。
+GitHub `wish:*` 标签只作用户可读投影，**不是锁，不提供原子 compare-and-swap**。可信运行状态存共享 SQLite 控制数据库和关联 Item，不存 bot memory；项目文件回收后授权/索引/交付元数据仍保留。数据库缺失、不可写或损坏时失败关闭，不能新建另一份继续取槽。
 
-## 状态
+用户可见流程：new → triaged → queued → building → reviewing → delivered；缺信息 needs-info，不安全 rejected，隔离/权限/证据缺失 blocked。模板标签不会授予开发或合并权限。
 
-| 标签 | 含义 | 谁可以设置 |
-| --- | --- | --- |
-| `wish:new` | 已收到，尚未检查 | 自动化（Issue 创建时） |
-| `wish:triaged` | 身份、格式、范围初筛通过 | 自动化 |
-| `wish:needs-info` | 缺信息，等待作者补充 | 自动化 / 维护者 |
-| `wish:rejected` | 不符合规范或安全策略 | 自动化 / 维护者 |
-| `wish:queued` | 已批准，等待构建槽位 | 自动化 |
-| `wish:building` | 正在开发/构建 | 自动化（持锁后） |
-| `wish:reviewing` | 产物待审查与测试 | 自动化 |
-| `wish:delivered` | 已交付（PR 合并 / Release 完成） | 自动化 |
-| `wish:blocked` | 被安全边界或外部条件阻塞 | 自动化 / 维护者 |
+控制面 job 状态：
 
-## 合法迁移
+- `queued`：身份和项目范围核实，绑定请求幂等键与 SHA。
+- `active`：原子 claim 后持 worker ID、fence、deadline、auth_epoch。
+- `quarantined`：TTL 过期或授权变化；禁止副作用，**仍占全局3槽与项目锁**。
+- `revoked`：排队请求已无授权，不执行。
+- `settled`：可信 supervisor 核实 exact worker/子进程终止后才释放槽。
 
-```
-new ──► triaged ──► queued ──► building ──► reviewing ──► delivered
- │         │                     │             │
- │         ├──► needs-info ◄─────┘             └──► blocked
- │         │        │
- │         │        └──► triaged（补充信息后重新进入）
- │         └──► rejected
- └──► rejected / needs-info
-```
+`BEGIN IMMEDIATE` 串行化 claim，partial unique index 保证一个项目最多一项 active/quarantined。多进程测试覆盖8请求争3槽。同一 worker claim 重试复用原租约，不重复发槽。TTL 不是退出证明，过期后不自动回队；worker 结果不明或崩溃保持隔离，由可信 supervisor 恢复处理。每个副作用在事务内 guard，过期 fence 不可 heartbeat 复活。
 
-允许的回退只有：`needs-info → triaged`、`building → blocked`、
-`reviewing → blocked`、`blocked → queued`（条件恢复且人工确认后）。
+Issue/comment/PR+SHA 是幂等键；同键参数不同拒绝，授权评论编辑不能替代新评论。同项目新迭代递增 generation，使旧清理 wait 失效；进行中复用原聊天，不能重复派发。交付、回收 wait ID 和 UTC 时间存持久记录。
 
-**任何不在上表中的迁移都是错误**，自动化必须拒绝执行并留评论说明，
-而不是"尽力尝试"。
+3槽的库级原子性已测试，实际 Orca 启动与所有副作用尚未强制经网关，因此不宣称服务实际并发硬保证。每用户7日3项目/有限重试属于 policy 目标，当前尚未完整硬实现，不能把配置值当执行证据。跨机器/多控制数据库不支持，新增执行主机前必须设计统一服务，不复制数据库并行运行。
 
-## 幂等
-
-每个工单在 GitHub 上有一个稳定的**幂等键**：
-
-```
-wishcode:<repository_immutable_id>:<issue_number>
-```
-
-规则：
-
-1. 处理前先读取 Issue 当前标签。若已处于目标状态或更后状态，**直接返回**，
-   不重复创建项目目录、不重复评论、不重复开 PR。
-2. 同一幂等键同一时间只能有一个活跃运行。运行权通过
-   `wish:building` 标签本身实现（标签是原子的），而不是本地锁文件。
-3. 评论去重：自动化发布的每条评论以 HTML 注释标记幂等键，
-   重复运行先扫描既有评论，命中则跳过。
-4. 交付物以 commit SHA 绑定。若已存在针对同一 base SHA 的 PR，复用而不是新建。
-
-## 限额与并发
-
-| 项 | 首版取值 | 说明 |
-| --- | --- | --- |
-| 每用户同时 `queued`+`building` 工单 | 1 | 超出则保持 `triaged` 并说明 |
-| 每用户 7 天内新建项目 | 3 | 防止刷仓库 |
-| 全局同时 `building` | 1 | 保守；仅在有隔离环境后提高 |
-| 单个工单构建尝试 | 2 | 失败后转 `blocked`，需人工 |
-| 单个工单变更文件数 | 500 | 由 validator 硬限制 |
-
-这些值写在 `policy/repo.json` 的 `limits` 字段中（首版见该文件），
-调整需 owner 修改并过 CI。
-
-## 恢复
-
-自动化进程崩溃后，重启只需扫描 GitHub：
-
-1. 列出带 `wish:building` 的 Issue —— 这些是「可能中断」的运行。
-2. 检查是否存在对应分支/PR 与最新 SHA。
-3. 有产物且通过验证 → 迁移到 `reviewing`；无产物 → 回退到 `queued`。
-4. 全程不需要读取本地状态文件。
-
-## 给协调者的受理 runbook
-
-见 [docs/operations-runbook.md](operations-runbook.md)。
+恢复时同时读数据库、Item、GitHub最新状态与 exact worker 运行信息；不能只扫描标签后释放旧槽。网络不明、live/unverifiable、未上传改动、远端资产缺失时保持 blocked。完整操作见 [Runbook](operations-runbook.md)。

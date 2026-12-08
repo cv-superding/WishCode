@@ -1,116 +1,38 @@
-# tools/ 说明
+# 可信工具入口
 
-## validator —— 静态安全验证器
+所有工具仅从已经审核的基础设施副本导入/执行，公众项目 checkout 不进入 Python 导入路径；公众 JSON 不能冒充受信 API 回执。工具不是 OS 沙箱或凭据隔离层。
 
-**属性**：纯标准库、无网络、无凭据、只读、失败关闭。
+## 静态 validator
 
-### 命令行
+`python -m tools.validator.cli --self-check --repo-root .`
 
-```bash
-# 校验策略文件自身一致性
-python -m tools.validator.cli --self-check --repo-root .
+`python -m tools.validator.cli --input change.json --repo-root . --json`
 
-# 校验一份变更描述
-python -m tools.validator.cli --input change.json --repo-root .
+退出码0 ACCEPT / 1 REJECT / 2 输入/用法错误。输入含 schema_version=1、repository.id/owner.id、base.branch/完整sha、head.完整sha、API author.id/login、files 数组。文件含 path、status、git mode，重命名含 previous_path。CI 使用 `tools/ci/make_payload.py` 从 git 原始 NUL 分隔元数据生成，不由 PR 自报可信路径。payload 只能降低不能提高受信 policy 文件数上限。
 
-# 机器可读输出
-python -m tools.validator.cli --input change.json --json
-```
+owner 可维护控制面；maintainer 不能改 policy/registry，客户项目仍需原作者或项目 code-contribution 授权。未知身份/路径、非法类型、跨项目、链接、Windows危险路径拒绝。完整树碰撞与内容安全还需最终 SHA 检查，不能只看变更文件名。静态 registry 快照不代替实时撤销检查。
 
-退出码：`0` 通过 / `1` 拒绝 / `2` 用法或读取错误。
+## 共享控制与请求
 
-### 输入 schema（`schema_version: 1`）
+- `tools.requests`：严格 JSON、表单“请求 JSON”字段、四类 request schema；不从标题/标签推断授权。
+- `tools.gateway`：固定本机数据库；ingest/ingest-pr 直接 GitHub API 核实 actor，enqueue/claim/guard/status/export-registry。具体调用见 [Runbook](../docs/operations-runbook.md)。
+- `tools.control.Control`：BEGIN IMMEDIATE、3全局槽、同项目串行、持久幂等/fencing、授权范围与撤销、chat/generation。过期租约占槽直到可信 exact worker termination adapter 确证退出。不要把公众 JSON 直接传 settle/bind_chat。
 
-```json
-{
-  "schema_version": 1,
-  "repository": {
-    "id": 1488552932,
-    "node_id": "R_kgDOWLmD5A",
-    "owner": { "id": 105969686, "login": "cv-superding" }
-  },
-  "base": { "branch": "main", "sha": "<40 hex>" },
-  "head": { "sha": "<40 hex>" },
-  "author": { "id": 105969686, "login": "cv-superding" },
-  "files": [
-    {
-      "path": "projects/alice/hello/src/main.py",
-      "status": "modified",
-      "mode": "100644"
-    }
-  ],
-  "limits": { "max_files": 500 }
-}
-```
+控制数据库首次初始化由可信运营者执行，不放项目目录/仓库内；不是自动创建第二份数据库。不同机器/多控制数据库并行不支持。实际 worker 启动代理尚未接入，不能据库测试宣称服务实际3项目硬上限。
 
-字段约束：
+## 单项目 I/O / 发布 / 回收
 
-| 字段 | 类型 | 说明 |
-| --- | --- | --- |
-| `repository.id` | 正整数 | **必需**。immutable ID，不是名字 |
-| `repository.node_id` | 字符串 | 可选，提供时一并比对 |
-| `repository.owner.id` | 正整数 | **必需** |
-| `base.branch` | 字符串 | 必须在 `policy/repo.json` 的 `allowed_base_branches` 内 |
-| `author.id` | 正整数 | **必需**。`bool` 会被拒绝 |
-| `files[].path` | 非空字符串 | 仓库相对路径，正斜杠 |
-| `files[].status` | 枚举 | `added`/`modified`/`removed`/`renamed`/`copied` |
-| `files[].mode` | 字符串 | git file mode；`120000`/`160000` 直接拒绝 |
-| `files[].previous_path` | 字符串 | `renamed` 时必需 |
+- `tools.project_io.fetch_project`：固定 commit、目标项目树和 blob，验证哈希/路径/mode/大小，不 clone 整仓。
+- `source_zip`：纯数据可重复 ZIP，自含 README/build，过滤常见秘密文件/依赖/日志并扫描明显秘密；不执行构建，不代表完整秘密检测。
+- `tools.release.publish_source`：最终 SHA 源码验收/秘密审核 + 租约 guard + 草稿/幂等资产/实际下载校验后发布；策略默认关闭，真实网络流程未验收，只有模拟测试。不支持 executable。
+- `tools.lifecycle`：记录UTC24h交付/generation/wait ID、回收前证据检查。安全删除 adapter 未实现，所有平台在门禁后仍拒删；没有实际项目不建空回收任务。
 
-**schema 校验是手写的**，没有引入第三方库，避免供应链风险。
+## scaffold
 
-### 判定顺序
+`python tools/scaffold.py --login <API-login> --slug <project> --platform web --owner-id <numeric-id> --repo-root <专属客户目录>`
 
-1. schema 校验（失败即返回，不再继续）
-2. 仓库 immutable ID / node_id / owner ID 比对
-3. base 分支白名单
-4. 作者身份解析（未登记 → 拒绝）
-5. 文件数量上限
-6. 路径安全（含跨文件大小写冲突）
-7. 逐文件归属判定（按角色）
-8. 权限面改动检查
-9. registry 自引用检查
+离线复制受信模板，不执行模板；只向全新目录写，不覆盖/不删除，--force 已禁用。--register 仅可信运营可用，输出不是实时授权来源；公众 PR 不能自改 registry。
 
-任何一步产生 `fatal` 或 `deny` 级违规，最终结论都是 `REJECT`。
+## 测试
 
-### 角色
-
-| 角色 | 可修改 |
-| --- | --- |
-| `owner` | 一切 |
-| `maintainer` | `projects/` 下任意项目 + 非权限面基础设施；**不能**改 `policy/`、`registry/` |
-| `contributor` | 仅 `projects/<本人 login>/<已登记 slug>/`；不能删除文件 |
-
-未登记 = 无角色 = 拒绝。
-
-## ci/make_payload.py
-
-把 `git diff --raw -z` 的输出转成上面的输入 JSON。
-
-**只读 git 元数据，不执行 PR 代码。** 使用 `-z` 是因为默认输出会对特殊字符做
-C 风格转义，可能把恶意路径"美化"。
-
-```bash
-python tools/ci/make_payload.py \
-  --base-sha origin/main --head-sha HEAD \
-  --branch main \
-  --author-id 42 --author-login alice \
-  --repo-id 1488552932 --owner-id 105969686 \
-  --out change.json
-```
-
-## scaffold.py
-
-生成 `projects/<login>/<slug>/` 骨架。复用 validator 的 login/slug/路径规则。
-
-```bash
-python tools/scaffold.py \
-  --login alice --slug hello --platform python \
-  --owner-id 42 --description "示例项目" \
-  --register
-```
-
-- `--register` 会写入 `registry/projects.json`（调用方必须已有 owner 权限）
-- 目标目录已存在时默认拒绝，需 `--force`
-- 生成前做两次路径校验，并确认目标在 `projects/` 之内
-- 不做网络请求，不执行模板内容
+`python -m unittest discover -s tests -v`，仅 Python 标准库。测试使用临时目录、模拟网络和真实临时 git 元数据，不执行客户项目代码。运行测试的可信性取决于测试文件已审查；不能在 fork checkout 中执行其自带 tests。

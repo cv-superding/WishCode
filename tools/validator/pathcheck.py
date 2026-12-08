@@ -209,6 +209,9 @@ def validate_path(path: str) -> List[Violation]:
         ):
             bad(GIT_DIR, f"路径段 '{seg}' 属于 git 保留区")
 
+        # 拒绝 ADS（name:stream）、Windows 非法字符和设备上标别名。
+        if any(ch in seg for ch in '<>:"|?*') or re.match(r"(?i)^(?:com|lpt)[¹²³](?:\.|$)", seg):
+            bad(WINDOWS_RESERVED, f"路径段 '{seg}' 含 Windows 非法字符/设备别名")
         # Windows 语义：尾部点与空格会被静默剥离，可被用于绕过
         if seg.endswith(".") or seg.endswith(" "):
             bad(WINDOWS_TRAILING, f"路径段 '{seg}' 以点或空格结尾")
@@ -268,7 +271,7 @@ def validate_git_mode(path: str, mode: str | None) -> List[Violation]:
         out.append(Violation(SYMLINK, FATAL, "符号链接被禁止", path))
     elif mode == "160000":
         out.append(Violation(SUBMODULE, FATAL, "submodule/gitlink 被禁止", path))
-    elif mode not in {"100644", "100755", "040000", "0", "100664"}:
+    elif mode not in {"100644", "100755", "040000", "0", "000000", "100664"}:
         out.append(Violation(FILE_MODE_ANOMALY, FATAL, f"未知 file mode {mode}", path))
     return out
 

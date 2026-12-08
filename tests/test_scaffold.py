@@ -126,10 +126,11 @@ class TestRegistry(unittest.TestCase):
         self.assertEqual(len(data["projects"]), 1)
         self.assertEqual(data["projects"][0]["owner_id"], 42)
 
-    def test_duplicate_slug_rejected(self):
-        register_project(self.path, "alice", 42, "hello", "python")
+    def test_owner_scoped_slug(self):
+        register_project(self.path, 'alice', 42, 'hello', 'python')
+        register_project(self.path, 'bob', 7, 'hello', 'go')
         with self.assertRaises(ScaffoldError):
-            register_project(self.path, "bob", 7, "hello", "go")
+            register_project(self.path, 'alice', 42, 'hello', 'python')
 
 
 if __name__ == "__main__":
