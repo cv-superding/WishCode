@@ -1,0 +1,9 @@
+{
+  "name": "wishcode-trusted-runtime-canary",
+  "version": "1.0.0",
+  "private": true,
+  "description": "受信无客户代码容器 canary；不运行客户脚本或安装其依赖",
+  "dependencies": {
+    "playwright": "1.65.2"
+  }
+}
