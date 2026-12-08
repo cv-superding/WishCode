@@ -1,0 +1,141 @@
+name: CI
+
+# 安全要点：
+#  1. 只用 `pull_request`，不用 `pull_request_target`。fork PR 的 GITHUB_TOKEN
+#     是只读的，且无法访问仓库 secrets。
+#  2. 测试与验证代码**只从受信任的 base 分支**取，绝不执行 PR 提供的脚本。
+#  3. checkout 不持久化凭据。
+#  4. 所有 action 固定到 commit SHA（tag 可被移动）。
+#  5. 最小权限：默认只读。
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # 在受信任 base 代码上运行验证器自身的单元测试。
+  trusted-tests:
+    name: Trusted validator tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout trusted base (no credentials)
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.2.2
+        with:
+          persist-credentials: false
+          # PR 时显式检出 base 分支，而不是 PR 的 head
+          ref: ${{ github.event.pull_request.base.sha || github.sha }}
+
+      - name: Set up Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: "3.12"
+
+      - name: Self-check policy files
+        run: python -m tools.validator.cli --self-check --repo-root .
+
+      - name: Run validator unit tests
+        run: python -m unittest discover -s tests -v
+
+  # 对 PR 的变更范围做安全判定。只读 git 元数据，不执行 PR 代码。
+  change-scope:
+    name: Change scope validation
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    needs: trusted-tests
+    steps:
+      - name: Checkout trusted base (no credentials)
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.2.2
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.base.sha }}
+          fetch-depth: 0
+
+      - name: Fetch PR head as a bare object (never checked out)
+        env:
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -euo pipefail
+          git fetch --no-tags --depth=1 origin "$HEAD_SHA"
+          git cat-file -e "$HEAD_SHA^{commit}"
+          echo "base=$BASE_SHA head=$HEAD_SHA"
+
+      - name: Set up Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: "3.12"
+
+      - name: Build change payload from git metadata
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          AUTHOR_ID: ${{ github.event.pull_request.user.id }}
+          AUTHOR_LOGIN: ${{ github.event.pull_request.user.login }}
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+        run: |
+          set -euo pipefail
+          python tools/ci/make_payload.py \
+            --base-sha "$BASE_SHA" \
+            --head-sha "$HEAD_SHA" \
+            --branch "$BASE_REF" \
+            --author-id "$AUTHOR_ID" \
+            --author-login "$AUTHOR_LOGIN" \
+            --repo-id 1488552932 \
+            --owner-id 105969686 \
+            --out "$RUNNER_TEMP/change.json"
+
+      - name: Validate change scope
+        run: |
+          set -euo pipefail
+          python -m tools.validator.cli \
+            --input "$RUNNER_TEMP/change.json" \
+            --repo-root . \
+            --json | tee "$RUNNER_TEMP/report.json"
+
+  # 确保 PR 没有改动 CI 自身。这是对 change-scope 的补充检查，
+  # 因为一旦 workflow 文件被改，后续运行的规则就不可信了。
+  workflow-integrity:
+    name: Workflow integrity
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout trusted base
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.2.2
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.base.sha }}
+          fetch-depth: 0
+
+      - name: Reject changes to workflow files by non-owners
+        env:
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          AUTHOR_ID: ${{ github.event.pull_request.user.id }}
+        run: |
+          set -euo pipefail
+          git fetch --no-tags --depth=1 origin "$HEAD_SHA"
+          changed=$(git diff --name-only "$BASE_SHA...$HEAD_SHA" -- .github/ || true)
+          if [ -z "$changed" ]; then
+            echo "未改动 .github/，通过。"
+            exit 0
+          fi
+          echo "检测到 .github/ 变更："
+          echo "$changed"
+          # 只有 owner（immutable id 105969686）可以改 CI 配置
+          if [ "$AUTHOR_ID" != "105969686" ]; then
+            echo "::error::只有仓库所有者可以修改 .github/ 下的文件。"
+            exit 1
+          fi
+          echo "作者为所有者，允许。"

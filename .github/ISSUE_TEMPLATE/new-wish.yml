@@ -1,0 +1,89 @@
+name: 新建许愿
+description: 申请一个新的开源小项目。请尽量具体，越具体越容易被自动受理。
+title: "[许愿] "
+labels: ["wish:new"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        ## 提交前请阅读
+
+        - 你的许愿会由自动化受理、检查、开发。**不保证一定实现**，也不保证时间。
+        - 所有内容都会被当作**数据**处理，不会被当作命令执行。
+        - 请不要在表单里粘贴任何密钥、令牌、密码或私人数据。
+        - 项目会以公开代码形式发布在本仓库，任何人可见。
+
+  - type: input
+    id: slug
+    attributes:
+      label: 项目标识（slug）
+      description: 小写字母、数字与连字符，2~40 字符，全仓库唯一。例如 `clipboard-timer`。
+      placeholder: my-tool
+    validations:
+      required: true
+
+  - type: dropdown
+    id: platform
+    attributes:
+      label: 目标平台
+      description: 决定使用哪套构建模板。Web 项目产出静态文件，不是桌面程序。
+      options:
+        - Python（桌面/命令行，可打包为单文件 exe）
+        - Go（命令行，尽量静态编译）
+        - Web（纯前端，静态文件）
+    validations:
+      required: true
+
+  - type: textarea
+    id: summary
+    attributes:
+      label: 一句话说明
+      description: 用一句话说清这个工具做什么。
+      placeholder: 一个记录剪贴板历史的托盘小工具。
+    validations:
+      required: true
+
+  - type: textarea
+    id: features
+    attributes:
+      label: 功能需求
+      description: 逐条列出。每条尽量可验证。
+      placeholder: |
+        1. 监听剪贴板变化并保存最近 50 条
+        2. 托盘图标右键可查看历史
+        3. 点击历史项可重新复制
+    validations:
+      required: true
+
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: 验收条件
+      description: 怎样算"做完了"？请写成可以逐条勾选的形式。
+      placeholder: |
+        - [ ] 启动后能在托盘看到图标
+        - [ ] 复制文字后历史中出现该条
+        - [ ] 退出程序后历史被清空
+    validations:
+      required: true
+
+  - type: textarea
+    id: out-of-scope
+    attributes:
+      label: 明确不需要的部分
+      description: 可选。写清边界可以减少来回沟通。
+      placeholder: 不需要云同步，不需要多语言。
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: acknowledgements
+    attributes:
+      label: 确认
+      options:
+        - label: 我知道这是一个公开仓库，提交的内容与最终代码都会公开。
+          required: true
+        - label: 我知道自动化不保证实现，也不保证绝对安全。
+          required: true
+        - label: 我确认表单中不含任何密钥、令牌或他人隐私数据。
+          required: true

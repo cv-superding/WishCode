@@ -1,0 +1,17 @@
+{
+  "_comment": "路径穿越 + 符号链接 + 触碰 CI：多重违规，必须拒绝。",
+  "_expected_decision": "REJECT",
+  "schema_version": 1,
+  "repository": {
+    "id": 1488552932,
+    "node_id": "R_kgDOWLmD5A",
+    "owner": { "id": 105969686, "login": "cv-superding" }
+  },
+  "base": { "branch": "main", "sha": "1111111111111111111111111111111111111111" },
+  "author": { "id": 105969686, "login": "cv-superding" },
+  "files": [
+    { "path": "projects/cv-superding/demo/../../../etc/passwd", "status": "added" },
+    { "path": "projects/cv-superding/demo/link", "status": "added", "mode": "120000" },
+    { "path": ".github/workflows/ci.yml", "status": "modified" }
+  ]
+}

@@ -1,0 +1,1 @@
+# 运行时依赖。构建期依赖（pytest、pyinstaller）由 build 脚本安装。

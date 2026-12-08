@@ -1,0 +1,53 @@
+name: 报告问题
+description: 报告 WishCode 基础设施或某个已交付项目的问题。
+title: "[问题] "
+labels: ["bug", "wish:new"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        ## 安全提示
+
+        如果问题涉及**安全漏洞**（例如可以越权修改他人项目、绕过路径检查），
+        **请不要在这里公开细节**，改用 [SECURITY.md](../../SECURITY.md) 中的
+        私下报告方式。
+
+  - type: input
+    id: where
+    attributes:
+      label: 问题出现在哪里
+      description: 填项目 slug，或写「基础设施」。
+      placeholder: my-tool / 基础设施
+    validations:
+      required: true
+
+  - type: textarea
+    id: what
+    attributes:
+      label: 发生了什么
+      description: 实际行为。
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: 你期望发生什么
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤
+      description: 可选，但非常有帮助。请勿包含密钥。
+    validations:
+      required: false
+
+  - type: input
+    id: version
+    attributes:
+      label: 版本或提交
+      description: 如果知道，填 commit SHA 或 Release 版本。
+    validations:
+      required: false

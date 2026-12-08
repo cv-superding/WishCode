@@ -1,0 +1,31 @@
+# 生成产物：不提交二进制或构建输出
+dist/
+build/
+out/
+bin/
+*.exe
+*.dll
+*.so
+*.dylib
+*.pdb
+*.pyc
+__pycache__/
+*.egg-info/
+.venv/
+venv/
+node_modules/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# 本地运行状态与日志（运行状态只应存放在 GitHub 侧）
+*.log
+tmp/
+.tmp/
+.wishcode-local/
+
+# 编辑器
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

@@ -1,0 +1,5 @@
+{
+  "schema_version": 1,
+  "note": "由自动化创建。projects 中 owner_id 为 immutable GitHub user ID；slug 必须全局唯一。公众 PR 不得修改本文件。",
+  "projects": []
+}

@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "slug": "{{PROJECT_SLUG}}",
+  "owner": { "login": "{{OWNER_LOGIN}}", "id": {{OWNER_ID}} },
+  "platform": "{{PLATFORM}}",
+  "module_path": "{{MODULE_PATH}}",
+  "created_by": "wishcode-scaffold",
+  "build_entries": {
+    "windows": "build.bat",
+    "posix": "build.sh"
+  },
+  "generated_dirs": ["dist", "build", "out"],
+  "release": {
+    "verified": false,
+    "note": "未经实际运行验证前不得发布；发布须附 SHA-256 校验和。"
+  }
+}

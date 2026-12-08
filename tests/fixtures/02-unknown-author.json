@@ -1,0 +1,15 @@
+{
+  "_comment": "未登记身份的 PR：必须失败关闭。",
+  "_expected_decision": "REJECT",
+  "schema_version": 1,
+  "repository": {
+    "id": 1488552932,
+    "node_id": "R_kgDOWLmD5A",
+    "owner": { "id": 105969686, "login": "cv-superding" }
+  },
+  "base": { "branch": "main", "sha": "1111111111111111111111111111111111111111" },
+  "author": { "id": 999999, "login": "stranger" },
+  "files": [
+    { "path": "projects/stranger/hello/src/main.py", "status": "added" }
+  ]
+}
