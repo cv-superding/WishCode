@@ -192,10 +192,15 @@ def evaluate(
         return report.finalize()
 
     # 4) 文件数量
-    limits = payload.get("limits") or {}
-    max_files = limits.get("max_files", DEFAULT_MAX_FILES)
-    if not _is_int(max_files) or max_files <= 0:
-        max_files = DEFAULT_MAX_FILES
+    # 上限来自**受信任的 policy**；payload 只能把它调低，不能调高。
+    policy_limit = (policy.get("limits") or {}).get("max_files_per_change")
+    if not _is_int(policy_limit) or policy_limit <= 0:
+        policy_limit = DEFAULT_MAX_FILES
+    payload_limits = payload.get("limits") or {}
+    payload_limit = payload_limits.get("max_files")
+    max_files = policy_limit
+    if _is_int(payload_limit) and 0 < payload_limit < policy_limit:
+        max_files = payload_limit
     if len(payload["files"]) > max_files:
         report.add(
             Violation(TOO_MANY_FILES, DENY, f"变更文件数 {len(payload['files'])} 超过上限 {max_files}")

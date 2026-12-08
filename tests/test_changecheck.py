@@ -292,6 +292,25 @@ class TestLimits(unittest.TestCase):
         r = run(payload(files=files, limits={"max_files": 3}))
         self.assertEqual(r.decision, "ACCEPT")
 
+    def test_payload_cannot_raise_policy_limit(self):
+        # payload 自称上限 9999，但 policy 只有 3：必须以 policy 为准
+        policy = copy.deepcopy(POLICY)
+        policy["limits"] = {"max_files_per_change": 3}
+        files = [
+            {"path": f"projects/alice/hello/src/f{i}.py", "status": "added"} for i in range(5)
+        ]
+        r = run(payload(files=files, limits={"max_files": 9999}), policy=policy)
+        self.assertIn(TOO_MANY_FILES, codes(r))
+
+    def test_payload_may_lower_policy_limit(self):
+        policy = copy.deepcopy(POLICY)
+        policy["limits"] = {"max_files_per_change": 100}
+        files = [
+            {"path": f"projects/alice/hello/src/f{i}.py", "status": "added"} for i in range(5)
+        ]
+        r = run(payload(files=files, limits={"max_files": 2}), policy=policy)
+        self.assertIn(TOO_MANY_FILES, codes(r))
+
 
 class TestEmptyChange(unittest.TestCase):
     def test_empty_file_list_is_accepted_but_noted(self):
