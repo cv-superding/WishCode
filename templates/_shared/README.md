@@ -18,6 +18,10 @@ Python 需 Python 与构建依赖，Go 需 Go 工具链，Web 需 Node 构建静
 
 ## 开发
 
+- agent：`claude`。
+- 模型展示名：`gpt6.1sol`；配置路由：`group/xingchi-gpt6[1m]`，effort 至少 `high`。
+- 底层模型由路由决定、尚未独立确认。此为后续指定开发标注；交付时应核对本项目实际回执和参与历史，不抹除其他模型参与，不把展示名当独立验证结果。
+
 ```bash
 # 运行测试
 #   Python:  python -m pytest -q

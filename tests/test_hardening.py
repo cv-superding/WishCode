@@ -44,12 +44,12 @@ class TestStaticHardening(unittest.TestCase):
                 self.assertTrue(source_zip(files, 1, platform, '1.0.0', 'a'*40)['data'])
     def test_documented_json_examples_match_parser(self):
         root = Path(__file__).resolve().parents[1]
-        text = (root/'README.md').read_text(encoding='utf-8')
+        text = (root/'docs/advanced-requests.md').read_text(encoding='utf-8')
         blocks = text.split('```json\n')[1:]
         self.assertEqual(len(blocks), 5)
         for block in blocks:
             validate(extract(block.split('```',1)[0]))
-        for name in ['new-wish.yml', 'update-request.yml', 'collaboration.yml']:
+        for name in ['collaboration.yml']:
             text = (root/'.github/ISSUE_TEMPLATE'/name).read_text(encoding='utf-8')
             raw = text.split('      value: |\n')[-1].split('    validations:')[0]
             raw = '\n'.join(line[8:] for line in raw.splitlines())

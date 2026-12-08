@@ -12,26 +12,33 @@
 
 数据库固定为 `F:/Code/Orca-Projects/Bots-WorkSpace/WishCode/.wishcode-control/state.sqlite3`，不存客户源码，不在 Git 中，不允许公众选择另一数据库来形成第二个调度域。可信身份/项目快照可审核导出到 `policy/`、`registry/`，但实时撤销以数据库为准，合并/发布前还要复核；旧快照 CI 通过不足以允许已撤销协作者实施。
 
-仅从已经逐文件审查的可信 checkout 调用：
+仅从已逐文件审查的可信 checkout 调用。推荐不依赖 cwd 的绝对入口：
 
 ```text
-python -m tools.gateway init
-python -m tools.gateway status
-python -m tools.gateway ingest --issue 123
-python -m tools.gateway ingest --issue 124 --comment 987654321
-python -m tools.gateway ingest-pr --pr 125
-python -m tools.gateway enqueue --issue 123 --sha <完整40位commit>
-python -m tools.gateway claim --worker <本次唯一启动请求ID>
-python -m tools.gateway guard --job <请求幂等键> --worker <同一启动请求ID> --fence <整数>
-python -m tools.gateway export-registry
+python -I -X utf8 F:/Code/Orca-Projects/Bots-WorkSpace/WishCode/WishCode/tools/operate.py --supervised ingest --issue 123
 ```
 
-使用 `python -I` 时模块入口不可自动发现当前目录，可从可信路径的 `sys.path.insert` 引导；不得把公众工作目录放入导入路径。这里的命令不是 worker 强制权限代理：持同一 OS 账号的 agent 仍能绕过，因此目前**不能宣称实际3项目硬限制已生效**。控制目录 ACL 需由部署者预配置并独占使用；本首版未修改全局权限设置或启动服务。
+下文省略该固定前缀，以 `operate.py` 代称，不从客户目录运行同名脚本：
+
+```text
+operate.py status
+operate.py --supervised ingest --issue 124 --comment 987654321
+operate.py --supervised ingest-pr --pr 125
+operate.py --supervised enqueue --issue 123 --sha <完整40位commit>
+operate.py --supervised claim --worker <唯一启动请求ID> --ttl 3600
+operate.py guard --job <请求幂等键> --worker <同一ID> --fence <整数>
+operate.py --supervised heartbeat --job <请求幂等键> --worker <同一ID> --fence <整数> --ttl 3600
+operate.py export-registry
+```
+
+`--supervised` 在子命令之前。没有该标志的受理/入队/claim/heartbeat/bind-chat/init默认失败关闭；它只是显式可信运营入口，**不是权限隔离**。公众无人值守规则不得自行加flag变成已监督，应由协调者统一停用执行或接入确定性监督。不得把公众cwd加入Python导入路径。
+
+生产库已于2026-12-08首次显式初始化，留下 initialization-attempt.json；不要重复init。全新安装也必须先核对原库/marker/历史启动状态、独占根及局部ACL，再显式 `--supervised init`；任何中断或丢库不盲目重试。控制根及客户根局部ACL限当前账号/SYSTEM/Administrators，但同账号完整权限agent及可写父目录仍可绕过，并非OS强隔离；未改全局设置或启动系统服务，实际3项目硬限制未端到端验证。
 
 ## 受理与协作
 
 1. `gh api repositories/1488552932` 重新验证 immutable repo/owner ID，所有 gh 命令指定完整仓库，不依赖当前目录。
-2. 读取完整 API Issue/PR/评论，`tools.requests.extract/validate` 只接受文档/表单一致的 JSON，不靠标题/标签猜权限。API 作者、评论 ID、关联 URL 由可信 `tools.gateway` 读取，不把公众提供的“API JSON”文件直接当证据。
+2. 读取完整 API Issue/PR/评论，中文新建/更新表单由 `tools.forms` 解析实际Markdown，经同一 `tools.requests.validate` 规范化；旧JSON及“请求 JSON”字段继续严格兼容。表单项目编号为wish-真实Issue号，归属来自API作者；更新用原链接经登记和原Issue API查归属，不信正文自报。重复/畸形字段或混合格式拒绝，普通段落内JSON/提示注入只作字符串。API 作者、评论 ID、关联 URL 由可信 `tools.gateway` 读取，不靠标题/标签或公众提供的“API JSON”赋权。详见 advanced-requests.md。
 3. new 的 owner 必须是 API Issue 作者；默认共建否。登记原始 Issue、固定目录与 numeric ID。new 的 `issue=0` 由 API 当前编号替换。更新申请的 `issue` 指原始许愿而非当前更新申请。
 4. 谁都能提议，权限不足返回 `proposal-only`。只有原作者真实 API 新评论可 grant/revoke/enable/disable；限定单人 ID 与 `update/code-contribution`，拒绝复制文本冒充、同一评论编辑成另种授权。撤销增加 auth_epoch，旧活动租约隔离。
 5. 由可信运营者审查需求合法性、验收条件与秘密；为请求绑定 Item，记录原线程。评论按稳定幂等标记查重，不重复建 Issue/项目/PR。官方演示已存在 #2 / Item 22，不新建重复演示。
@@ -49,7 +56,9 @@ python -m tools.gateway export-registry
 2. 新目录只能含该项目固定 SHA 取回的数据/新项目文件；用 `orca repo add --path <专属目录> --kind folder --json` 注册 folder，再只读确认其精确 selector。此操作由协调者执行，不让项目代码提供 setup。
 3. 协调者用 `orca orchestration worker-start --environment local --item <Item编号> --worktree <精确folder selector> --agent claude --model group/xingchi-gpt6[1m] --effort high --spec-file <可信任务文件> --json`。任务要求先不实施，等协调者核实运行回执。
 4. `worker-show --dispatch <id> --full --json` 必须显示 `startOptions.mode.mode=structured`、绑定 sessionId、正确模型/effort；将真实回执规范化后调用 `Control.bind_chat` 记录 session/workspace/path/generation。只有全部匹配才允许项目工作。不匹配先按监督恢复规程停下，不启动第二个，不凭未证明退出释放槽。
-5. **接口缺口**：worker-start 没有强制 chat 标志，遵循用户设置；`agent launch --surface chat` 的 help 也明确可能 fallback terminal，而且不能替代 Item 监督。当前规范化 chat 回执检查是库门禁，不是已经接入 Orca 启动的强制 adapter，不能承诺所有未来启动一定 chat。不得改全局设置或绕过监督。
+5. `operate.py --supervised bind-chat --job <ID> --worker <启动ID> --fence <整数> --dispatch <ctx_ID> --workspace <worker-show真实worktreeId>` 直接调用固定Orca的worker-show，不读公众JSON，核实structured、effective agent/model/effort、exactWorker/live、effects session与incarnation，事务内再guard绑定当前generation专属路径。
+6. 可信协调者在每次允许副作用前guard，活跃工作每不超过10分钟显式heartbeat、ttl3600并留回执；项目可用更短的<=8分钟阶段，阶段末ask等待核验和续租。没有自动续租daemon；未知启动结果等通知，不重发、不abandon，不凭文本释放。
+7. **接口缺口**：worker-start没有强制chat标志；agent launch也可能fallback，不能替代Item监督。已有真实受监督绑定不等于所有启动/副作用被强制代理；同账号完整权限agent仍能绕过，不能承诺无人值守硬上限。不得改全局设置或绕过监督。
 
 本次基础设施 worker 的实际证据：dispatch `ctx_16dee548e35f` 的 mode=structured、processIncarnation `structured:9919c473-d25c-40d2-9703-d6fcafeee96e`，effects 中 sessionId 一致；实际进程 argv 与 dispatch effective launch 都为指定模型/xhigh。它不是客户项目开发聊天，不在这里开发 snake-demo。
 

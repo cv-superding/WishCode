@@ -55,10 +55,24 @@ OK (skipped=1)
 ## 仍未实现/未验证
 
 1. 实际启动和副作用的强制代理、最低权限客户 worker、exact Orca/构建子进程终止 adapter，故不能宣称实际全局3项目硬上限。
-2. 每项目聊天入口库检查有测试，worker-start遵循平台设置，真实启动回执还需协调者验证；没有新建客户聊天进行端到端演示。
+2. 已有一次真实受监督客户chat/绑定（见下），不是所有公众事件、启动与副作用已被强制接入。worker-start仍受平台设置影响，未来每次须核实回执。
 3. 真实 Release 上传/下载/tag/hash/重试闭环未跑；当前 release.enabled=false 强制拒绝上传，源码 ZIP 与平台构建阻塞分别说明。
 4. Windows/POSIX防TOCTOU安全删除 adapter 未实现；24h时间/generation与拒删测试不等于24h自动清理已生效。没有实际已完成客户版本，因此没有创建一次性删除任务。
 5. 每用户7日配额/完整重试策略、跨机器统一调度不完整；配置和runbook不能冒充硬控制。
 6. 新客户不长期缓存全仓库历史；旧可信基础设施开发 checkout/Git历史保留，工具历史/备份不承诺安全擦除。
 
 旧 worker 曾自述可信模板的本机 Go/Python/Web 构建通过，此处仅保留其历史属性，不作为本次独立运行证据，更不因此授权未来公众代码在主机执行。
+
+## 受监督接线与新手入口续接（2026-12-08 至 2026-12-09）
+
+- PR #1最终main为4f54f10ff89f8c62b3ab16ce355bdda11cebca0a，合并后CI 48091612024真实191测试全部通过/Linux无跳过；合并树与e560ac3候选一致。
+- 新任务ctx_a897b8c61f21复用同一structured聊天，实际claude.exe argv仍为指定路由/xhigh。follow-up的reused_terminal字段表示输入发往原chat而没有新launch，不把null模型字段猜成新模型启动。
+- 已首次显式建立唯一生产库及初始化尝试marker；专用控制/客户根局部ACL限当前账号/SYSTEM/Administrators，不是同账号完整权限agent的强隔离。未启动系统服务或改全局模型配置。
+- 官方Issue #2 API作者105969686/User、Issue id6873474122、原始修订2026-12-08T14:39:39Z已读全文。原文SHA256为76a3478842b5e6f951fe3df790c76d5081a43fe2528cbfd84a2fc8c6ae301b5d；监督manifest保留原文及原Issue绑定，重查后才登记。共建关闭/grants空，没有赋权给任意协作者。
+- 已实际enqueue/claim/guard/heartbeat：job1488552932:issue:2、项目105969686/snake-demo、generation1/fence1/auth_epoch1，启动幂等ID为wishcode-105969686-snake-demo-g1-launch-ctx_a897b8c61f21。客户目录是专属一级folder，未全仓clone。
+- 协调者启动Item22 dispatch ctx_4edf6e894147，初始outcome_unknown不重复启动、不abandon、不释放槽；后取得exactWorker/live、structured、effective claude/指定路由/xhigh、正确workspace与session证据，并实际heartbeat及bind-chat成功。
+- 本worker又直接通过tools.orca_receipt.fetch_receipt只读查询并成功规范化真实回执：session b640c1f5-9978-4892-8878-323233bc3650；生产库只读查询核实相同session/path/workspace/gen1。没有修改/释放该租约，也没有在基础设施聊天开发或启动demo。此为一次受监督有限静态阶段，不是运行成功、物理退出或无人值守3项目验收。
+- 中文表单fixture经过parser -> schema -> API身份/原项目关联/授权 -> manifest，覆盖多段中文、未填可选项、恶意JSON/提示注入只作字符串、重复/未知字段、伪造作者、他人项目仅提议、旧JSON兼容及编辑重放拒绝。首页只需登录、填表、回原Issue看回复，进阶JSON移入docs/advanced-requests.md。未额外创建公开测试Issue。
+- 当前本机可信测试210项通过，1项Windows真实symlink权限跳过；错误JSON/缺参数日志是预期负向测试。测试文档样例迁入docs后同步CI可信sparse清单包含docs，不执行客户代码。新增候选测试与合并后CI按最终SHA另核实，不能拿PR的base191测试冒充候选209测试。
+- 源码Release仍默认关闭，未创建空Release或24hwait；安全删除仍未接入生产。后续Windows按句柄原型只能在独立测试临时目录验证，不得碰真实客户目录。
+- 模型展示名gpt6.1sol和agent claude已加入首页页尾、项目README及Release说明模板；底层模型由路由决定、尚未独立确认，不抹除历史不同模型参与。

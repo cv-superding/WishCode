@@ -14,8 +14,10 @@ owner 可维护控制面；maintainer 不能改 policy/registry，客户项目�
 
 ## 共享控制与请求
 
-- `tools.requests`：严格 JSON、表单“请求 JSON”字段、四类 request schema；不从标题/标签推断授权。
-- `tools.gateway`：固定本机数据库；ingest/ingest-pr 直接 GitHub API 核实 actor，enqueue/claim/guard/status/export-registry。具体调用见 [Runbook](../docs/operations-runbook.md)。
+- `tools.forms`：中文新建/更新表单Markdown -> schema；API作者生成归属与wish-Issue编号，原项目链接经登记/API核实；不执行描述中的代码或提示。
+- `tools.requests`：严格JSON、旧表单“请求 JSON”兼容、四类request schema；不从标题/标签推断授权。
+- `tools.gateway` / `tools.operate`：固定生产库及隔离导入路径的绝对CLI；ingest/ingest-pr直接GitHub API核实actor，enqueue/claim/guard/heartbeat/bind-chat/status/export-registry；变更命令须显式--supervised，无监督默认拒绝，flag不等于OS隔离。已存在生产库不重复init。
+- `tools.orca_receipt`：直接查询固定Orca worker-show，规范化exact/live/structured/effective模型和session证据，事务内guard绑定；不证明物理退出。具体调用见 [Runbook](../docs/operations-runbook.md)。
 - `tools.control.Control`：BEGIN IMMEDIATE、3全局槽、同项目串行、持久幂等/fencing、授权范围与撤销、chat/generation。过期租约占槽直到可信 exact worker termination adapter 确证退出。不要把公众 JSON 直接传 settle/bind_chat。
 
 控制数据库首次初始化由可信运营者执行，不放项目目录/仓库内；不是自动创建第二份数据库。不同机器/多控制数据库并行不支持。实际 worker 启动代理尚未接入，不能据库测试宣称服务实际3项目硬上限。

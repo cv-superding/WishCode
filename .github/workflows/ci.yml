@@ -36,6 +36,7 @@ jobs:
             policy
             registry
             templates
+            docs
             .github/ISSUE_TEMPLATE
           sparse-checkout-cone-mode: true
       - name: Set up Python

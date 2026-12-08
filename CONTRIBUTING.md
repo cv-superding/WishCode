@@ -1,6 +1,6 @@
 # 贡献指南
 
-普通用户的四种流程和完整 JSON 示例见 [README](README.md)：new、update、code-contribution、collaboration。标题/标签/勾选声明不授权。
+普通用户直接用 [README](README.md) 的中文许愿/更新表单，不需要写代码或JSON。开发者的 new、update、code-contribution、collaboration 完整旧JSON及授权示例见 [进阶规范](docs/advanced-requests.md)。标题/标签/勾选声明不授权。
 
 任何 GitHub 用户可提议；实施与合并需要原作者 numeric ID 或原作者真实 API 评论授予的项目 scope。共建默认否，开启不等于任何人有权。`update` 和 `code-contribution` 独立授权，可撤销；改名不改变所有权，代码仍在原作者固定目录。
 
