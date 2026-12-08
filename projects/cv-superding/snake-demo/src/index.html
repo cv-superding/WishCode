@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <meta name="description" content="零依赖、可离线打开的中文贪吃蛇小游戏。">
+  <title>贪吃蛇 · Snake Demo</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="styles.css">
+  <script src="game.js" defer></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <main class="page">
+    <header class="page-header">
+      <a class="brand" href="#game" aria-label="跳到游戏棋盘">
+        <span class="brand-mark" aria-hidden="true">s.</span><span>小小游乐场</span>
+      </a>
+      <span class="offline"><span aria-hidden="true">●</span> 离线小游戏 / v1.0.0</span>
+    </header>
+    <section class="intro" aria-labelledby="title">
+      <p class="eyebrow">ONE MORE BITE</p>
+      <h1 id="title">贪吃蛇<span class="title-dot">.</span></h1>
+      <p class="subtitle">转个弯，吃一口。让快乐再长一点。</p>
+    </section>
+    <div class="game-layout">
+      <section class="game-panel" aria-label="贪吃蛇游戏">
+        <div class="scorebar">
+          <p>本局 <strong id="score">0</strong></p>
+          <p>最高 <strong id="best">0</strong></p>
+          <span id="phase-label" class="phase-label">准备就绪</span>
+        </div>
+        <div id="game" class="board" tabindex="0" role="group" aria-label="贪吃蛇棋盘，使用方向键或 WASD 控制" aria-describedby="game-status keyboard-help">
+          <canvas id="canvas" width="600" height="600" role="img" aria-label="20 乘 20 格贪吃蛇棋盘">你的浏览器不支持 Canvas，请换用较新的浏览器。</canvas>
+          <div id="overlay" class="board-overlay">
+            <div class="overlay-card"><span id="overlay-icon" class="overlay-icon" aria-hidden="true">↗</span><h2 id="overlay-title">准备好出发了吗？</h2><p id="overlay-detail">点击右侧「开始游戏」</p></div>
+          </div>
+        </div>
+        <p class="board-caption"><span><i class="legend-snake" aria-hidden="true"></i>小蛇</span><span><i class="legend-food" aria-hidden="true"></i>食物 +10 分</span><span>20 × 20 棋盘</span></p>
+      </section>
+      <aside class="control-panel" aria-label="游戏操作">
+        <p class="eyebrow">LET’S PLAY</p>
+        <h2>下一口，往哪儿走？</h2>
+        <p id="game-status" class="game-status" role="status" aria-live="polite" aria-atomic="true">点击开始，向右出发。每吃一颗食物得 10 分。</p>
+        <div class="actions">
+          <button id="primary" class="button button-primary" type="button">开始游戏 <span aria-hidden="true">→</span></button>
+          <button id="restart" class="button button-secondary" type="button">重新开始</button>
+        </div>
+        <div class="howto">
+          <h3>轻松上手</h3>
+          <p id="keyboard-help"><kbd>↑</kbd><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd> 或 <strong>W A S D</strong> 转向</p>
+          <p><kbd>空格</kbd> 开始 / 暂停 / 继续</p>
+          <p>不能原地掉头；撞墙或碰到自己结束。</p>
+          <p>切换窗口时会自动暂停，回来后手动继续。</p>
+        </div>
+        <div class="direction-pad" role="group" aria-label="触屏方向控制">
+          <button class="direction direction-up" type="button" data-direction="up" aria-label="向上">↑</button>
+          <button class="direction direction-left" type="button" data-direction="left" aria-label="向左">←</button>
+          <span class="pad-center" aria-hidden="true">✦</span>
+          <button class="direction direction-right" type="button" data-direction="right" aria-label="向右">→</button>
+          <button class="direction direction-down" type="button" data-direction="down" aria-label="向下">↓</button>
+        </div>
+        <p id="storage-note" class="storage-note">最高分仅保存在此浏览器，不上传任何数据。</p>
+      </aside>
+    </div>
+    <footer class="page-footer"><span>snake-demo · 原项目作者 cv-superding</span><span>慢一点，也能吃得很开心。</span></footer>
+    <noscript><p class="noscript">需要在浏览器中启用 JavaScript 才能开始游戏。无需安装或联网。</p></noscript>
+  </main>
+</body>
+</html>
